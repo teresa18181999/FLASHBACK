@@ -147,30 +147,71 @@ INSERT INTO tipos_evento (id, nombre) VALUES
     (5, 'Festival'),
     (6, 'Otro');
 
--- Cuentas de desarrollo con hash BCrypt; ninguna contraseña se guarda en claro.
+-- Cuentas de prueba: la contraseña común es "password" (solo para desarrollo local).
+-- El hash es BCrypt; no se guarda ninguna contraseña en claro.
 INSERT INTO usuarios (id, nombre, email, password_hash, bio, rol) VALUES
-    (1, 'Administración Flashback', 'admin@flashback.local',
+    (1, 'Administración Flashback', 'admin@flashback.app',
      '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
-     'Cuenta de administración para pruebas locales.', 'ADMIN'),
-    (2, 'Alex Rivera', 'alex@flashback.local',
+     'Cuenta ADMIN para pruebas locales.', 'ADMIN'),
+    (2, 'Teresa Pedrero', 'teresa@gmail.com',
      '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
-     'Cuenta de anfitrión para pruebas locales.', 'USUARIO'),
-    (3, 'Sam Lee', 'sam@flashback.local',
+     'Anfitriona de Escapada a Lisboa.', 'USUARIO'),
+    (3, 'Lucía García', 'lucia@gmail.com',
      '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
-     'Cuenta participante para pruebas locales.', 'USUARIO');
+     'Anfitriona de Cumple de Lucía.', 'USUARIO'),
+    (4, 'Javi Pérez', 'javi@gmail.com',
+     '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+     'Participante de prueba.', 'USUARIO'),
+    (5, 'Nora Sánchez', 'nora@gmail.com',
+     '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+     'Participante de prueba.', 'USUARIO');
 
 INSERT INTO eventos (id, tipo_id, anfitrion_id, nombre, fecha_inicio, hora_revelado, max_fotos, codigo_invitacion) VALUES
-    (1001, 1, 2, 'Viaje de prueba', UTC_TIMESTAMP(6) - INTERVAL 1 DAY,
-     UTC_TIMESTAMP(6) + INTERVAL 1 DAY, 10, 'TRIP001'),
-    (1002, 2, 2, 'Fiesta revelada de prueba', UTC_TIMESTAMP(6) - INTERVAL 2 DAY,
-     UTC_TIMESTAMP(6) - INTERVAL 1 DAY, 8, 'PARTY02');
+    (1001, 1, 2, 'Escapada a Lisboa', UTC_TIMESTAMP(6) - INTERVAL 1 DAY,
+     UTC_TIMESTAMP(6) + INTERVAL 2 DAY, 10, 'LISBOA1'),
+    (1002, 4, 3, 'Cumple de Lucía', UTC_TIMESTAMP(6) - INTERVAL 4 DAY,
+     UTC_TIMESTAMP(6) - INTERVAL 1 DAY, 10, 'LUCIA24');
 
 INSERT INTO participantes (evento_id, usuario_id, estado, disparos_realizados) VALUES
-    (1001, 2, 'ACTIVO', 0),
-    (1001, 3, 'ACTIVO', 0),
-    (1002, 2, 'ACTIVO', 0),
-    (1002, 3, 'ACTIVO', 0);
+    (1001, 2, 'ACTIVO', 2),
+    (1001, 3, 'ACTIVO', 1),
+    (1001, 4, 'ACTIVO', 1),
+    (1001, 5, 'ACTIVO', 1),
+    (1002, 2, 'ACTIVO', 2),
+    (1002, 3, 'ACTIVO', 2),
+    (1002, 4, 'ACTIVO', 2),
+    (1002, 5, 'ACTIVO', 2);
 
 INSERT INTO retos (id, evento_id, descripcion) VALUES
-    (2001, 1001, 'Encuentra algo azul'),
-    (2002, 1002, 'Captura un momento divertido');
+    (2001, 1001, 'Foto con un local'),
+    (2002, 1001, 'El mejor paisaje'),
+    (2003, 1001, 'La comida más rara'),
+    (2101, 1002, 'El brindis'),
+    (2102, 1002, 'Foto con un desconocido'),
+    (2103, 1002, 'El mejor baile');
+
+INSERT INTO fotos (id, evento_id, usuario_id, reto_id, numero_disparo, ruta, fecha) VALUES
+    (3001, 1001, 2, 2001, 1, 'seed-photos/lisboa-01.svg', UTC_TIMESTAMP(6) - INTERVAL 12 HOUR),
+    (3002, 1001, 2, 2002, 2, 'seed-photos/lisboa-02.svg', UTC_TIMESTAMP(6) - INTERVAL 11 HOUR),
+    (3003, 1001, 3, 2003, 1, 'seed-photos/lisboa-03.svg', UTC_TIMESTAMP(6) - INTERVAL 10 HOUR),
+    (3004, 1001, 4, NULL, 1, 'seed-photos/lisboa-04.svg', UTC_TIMESTAMP(6) - INTERVAL 9 HOUR),
+    (3005, 1001, 5, NULL, 1, 'seed-photos/lisboa-05.svg', UTC_TIMESTAMP(6) - INTERVAL 8 HOUR),
+    (3101, 1002, 3, 2101, 1, 'seed-photos/cumple-01.svg', UTC_TIMESTAMP(6) - INTERVAL 2 DAY),
+    (3102, 1002, 3, 2103, 2, 'seed-photos/cumple-02.svg', UTC_TIMESTAMP(6) - INTERVAL 2 DAY),
+    (3103, 1002, 2, 2102, 1, 'seed-photos/cumple-03.svg', UTC_TIMESTAMP(6) - INTERVAL 2 DAY),
+    (3104, 1002, 2, NULL, 2, 'seed-photos/cumple-04.svg', UTC_TIMESTAMP(6) - INTERVAL 2 DAY),
+    (3105, 1002, 4, 2103, 1, 'seed-photos/cumple-05.svg', UTC_TIMESTAMP(6) - INTERVAL 2 DAY),
+    (3106, 1002, 4, NULL, 2, 'seed-photos/cumple-06.svg', UTC_TIMESTAMP(6) - INTERVAL 2 DAY),
+    (3107, 1002, 5, 2102, 1, 'seed-photos/cumple-07.svg', UTC_TIMESTAMP(6) - INTERVAL 2 DAY),
+    (3108, 1002, 5, NULL, 2, 'seed-photos/cumple-08.svg', UTC_TIMESTAMP(6) - INTERVAL 2 DAY);
+
+-- Tres votos para la foto ganadora de Lucía; Lucía vota otra foto y no se vota a sí misma.
+INSERT INTO votos (evento_id, usuario_id, foto_id) VALUES
+    (1002, 2, 3101),
+    (1002, 3, 3104),
+    (1002, 4, 3101),
+    (1002, 5, 3101);
+
+INSERT INTO reportes (id, foto_id, usuario_id, motivo, estado, fecha) VALUES
+    (4001, 3105, 5, 'La imagen podría no corresponder al reto indicado.', 'PENDIENTE',
+     UTC_TIMESTAMP(6) - INTERVAL 1 DAY);

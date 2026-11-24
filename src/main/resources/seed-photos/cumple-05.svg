@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 960" role="img" aria-labelledby="title">
+  <title id="title">Ilustración genérica de baile entre amistades</title>
+  <rect width="720" height="960" fill="#e4c4a4"/><path d="M0 0h720v420H0z" fill="#687f8c"/>
+  <circle cx="250" cy="300" r="62" fill="#e9b78c"/><circle cx="480" cy="275" r="60" fill="#e9b78c"/>
+  <path d="M160 740q5-330 150-330t145 330z" fill="#d67b66"/><path d="M390 740q8-330 145-330t130 330z" fill="#84a98e"/>
+  <path d="M235 475 110 370m300 100 105-120m-65 170 145-90" stroke="#e9b78c" stroke-width="40" stroke-linecap="round"/>
+  <path d="M0 830h720v130H0z" fill="#344b59"/><circle cx="115" cy="155" r="16" fill="#f0c970"/><circle cx="610" cy="170" r="18" fill="#e58b71"/>
+</svg>

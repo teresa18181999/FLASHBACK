@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 960" role="img" aria-labelledby="title">
+  <title id="title">Ilustración genérica de tejados de Lisboa al atardecer</title>
+  <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#f5bb89"/><stop offset="1" stop-color="#f6e2b9"/></linearGradient></defs>
+  <rect width="720" height="960" fill="url(#sky)"/><circle cx="540" cy="190" r="76" fill="#fff2c6"/>
+  <path d="M0 620 120 470l120 140 140-220 150 220 100-120 90 100v370H0Z" fill="#c56554"/>
+  <path d="M0 700 130 580l150 120 120-170 130 170 110-120 80 80v300H0Z" fill="#f2d5a8"/>
+  <g fill="#3b5660"><path d="M95 670h64v145H95zM230 690h70v125h-70zM385 650h76v165h-76zM555 690h68v125h-68z"/></g>
+  <path d="M0 830h720v130H0z" fill="#658879"/>
+</svg>

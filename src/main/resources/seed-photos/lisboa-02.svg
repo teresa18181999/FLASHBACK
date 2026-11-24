@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 960" role="img" aria-labelledby="title">
+  <title id="title">Ilustración genérica de un tranvía en una calle portuguesa</title>
+  <rect width="720" height="960" fill="#d5e7df"/><path d="M0 0h210v960H0zM510 0h210v960H510z" fill="#e9cda6"/>
+  <path d="M0 620 170 500l80 80 110-100 120 120 100-110 140 110v340H0Z" fill="#c96d54"/>
+  <rect x="252" y="555" width="230" height="270" rx="24" fill="#f1b94c"/><path d="M278 590h75v90h-75zM378 590h75v90h-75z" fill="#526e70"/>
+  <circle cx="310" cy="830" r="42" fill="#344b54"/><circle cx="425" cy="830" r="42" fill="#344b54"/>
+  <path d="M0 865h720v95H0z" fill="#718d7e"/>
+</svg>

@@ -30,3 +30,22 @@
 
 ### Correcciones de la arquitecta
 - Ninguna recibida hasta el cierre de esta fase.
+
+## Corrección de semillas de fase 2
+
+### Prompt recibido
+- Revisión aprobada del esquema y solicitud de sustituir las cuentas y datos de prueba por los usuarios y eventos que aparecen en los wireframes.
+- Solicitud de agregar imágenes genéricas, copiarlas a `UPLOADS_DIR` al iniciar si faltan, probar los hashes con BCrypt, registrar esta corrección y hacer commit antes de iniciar la fase 3.
+
+### Decisiones tomadas
+- Se conservaron las tablas y restricciones aprobadas. Las cinco cuentas de prueba son Teresa Pedrero, Lucía García, Javi Pérez, Nora Sánchez y `admin@flashback.app`; comparten la contraseña `password`, solo para desarrollo local, almacenada como BCrypt.
+- `Escapada a Lisboa` tiene cuatro participantes, cinco fotos ocultas y cuotas coherentes. `Cumple de Lucía` tiene los mismos cuatro participantes, ocho fotos, cuatro votos con tres para la foto de «El brindis» de Lucía y un reporte `PENDIENTE`; las cuotas coinciden con las fotos insertadas.
+- Se agregaron 13 ilustraciones SVG genéricas bajo `src/main/resources/seed-photos/`. El listener Servlet copia solo los recursos ausentes a `UPLOADS_DIR/seed-photos` y conserva cualquier archivo existente.
+- Se añadieron pruebas para validar la contraseña común contra cada hash del SQL, comprobar que todas las rutas sembradas existen tras la copia idempotente y que Tomcat registra el listener.
+
+### Verificación
+- No se pudieron ejecutar Maven tests desde el terminal: `mvn -B test` falló porque `mvn` no está disponible en `PATH`, y tampoco están disponibles `java` ni `mvn` como comandos del sistema.
+- La compilación previa del IDE corresponde a la fase 2 anterior y no verifica estos cambios. La comprobación automatizada de esta corrección queda pendiente de un entorno con JDK 21 y Maven.
+
+### Correcciones de la arquitecta
+- Aprobó el esquema de fase 2 y pidió ajustar sus semillas a los wireframes; autorizó iniciar la fase 3 después del commit de esta corrección.

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 960" role="img" aria-labelledby="title">
+  <title id="title">Ilustración genérica de una mesa festiva</title>
+  <rect width="720" height="960" fill="#f0dfc7"/><rect x="70" y="90" width="580" height="440" rx="36" fill="#f5c5a5"/>
+  <path d="M0 630h720v330H0z" fill="#a96c55"/><path d="M160 650h400l-45 220H205z" fill="#eee3ca"/>
+  <ellipse cx="360" cy="655" rx="175" ry="55" fill="#6e9a78"/><circle cx="300" cy="645" r="32" fill="#d56e58"/><circle cx="375" cy="660" r="30" fill="#e9b95e"/><circle cx="430" cy="635" r="28" fill="#d56e58"/>
+  <path d="M340 580V490m0 0c-36-30-45 14 0 18 45-4 36-48 0-18Z" stroke="#fff4d6" stroke-width="10" fill="#fff4d6"/>
+</svg>

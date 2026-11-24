@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 960" role="img" aria-labelledby="title">
+  <title id="title">Ilustración genérica de una persona celebrando</title>
+  <rect width="720" height="960" fill="#ead2b7"/><path d="M0 0h720v250H0z" fill="#d78a72"/>
+  <path d="M100 250 130 200l30 50 30-50 30 50M500 250l30-50 30 50 30-50 30 50" fill="none" stroke="#f8e6c6" stroke-width="16"/>
+  <circle cx="360" cy="365" r="105" fill="#e9b783"/><path d="M255 350q105-150 210 0v-30q-105-170-210 0" fill="#544a4a"/>
+  <path d="M190 830q10-320 170-320t170 320z" fill="#668d82"/><path d="M270 610 170 460m280 150 105-150" stroke="#e9b783" stroke-width="45" stroke-linecap="round"/>
+  <path d="M315 385q45 38 90 0" fill="none" stroke="#8d5144" stroke-width="12" stroke-linecap="round"/>
+</svg>

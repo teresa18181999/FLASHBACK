@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 960" role="img" aria-labelledby="title">
+  <title id="title">Ilustración genérica de una fachada con azulejos</title>
+  <rect width="720" height="960" fill="#e9d8bd"/><path d="M90 100h540v860H90z" fill="#f1e7d4"/>
+  <path d="M70 115h580v42H70z" fill="#bd6853"/><path d="M180 190h360v520H180z" fill="#77a7a5"/>
+  <g fill="#e8efe2"><path d="M200 210h72v72h-72zM286 210h72v72h-72zM372 210h72v72h-72zM458 210h62v72h-62z"/>
+    <path d="M200 296h72v72h-72zM372 296h72v72h-72zM458 296h62v72h-62zM286 382h72v72h-72zM458 468h62v72h-62z"/></g>
+  <path d="M270 710h180v250H270z" fill="#9d5949"/><circle cx="360" cy="840" r="11" fill="#f4d791"/>
+</svg>

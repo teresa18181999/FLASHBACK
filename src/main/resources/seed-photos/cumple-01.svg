@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 960" role="img" aria-labelledby="title">
+  <title id="title">Ilustración genérica de un brindis de cumpleaños</title>
+  <rect width="720" height="960" fill="#f4d8c8"/><circle cx="110" cy="130" r="15" fill="#db8e68"/><circle cx="600" cy="170" r="18" fill="#739a8a"/>
+  <path d="M0 660h720v300H0z" fill="#d9a77f"/><path d="M170 500h145l-20 190H190zM405 480h145l-20 210H425z" fill="#f8edda"/>
+  <path d="M180 510h125v32H180zM415 490h125v32H415z" fill="#f3bb64"/><path d="M235 500V375m235 105V355" stroke="#fff8e9" stroke-width="12"/>
+  <circle cx="235" cy="350" r="45" fill="#d9795d"/><circle cx="470" cy="330" r="45" fill="#d9795d"/>
+  <path d="M180 710h360v52H180z" fill="#f0c77e"/><path d="M220 762h280v135H220z" fill="#d76f6c"/>
+  <path d="M360 765v-80m0 0c-45-35-55 16 0 20 55-4 45-55 0-20Z" fill="#fff1ca"/>
+</svg>

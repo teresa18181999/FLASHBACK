@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 960" role="img" aria-labelledby="title">
+  <title id="title">Ilustración genérica de un mirador sobre Lisboa</title>
+  <rect width="720" height="960" fill="#b9d8d2"/><circle cx="160" cy="170" r="72" fill="#f5d17c"/>
+  <path d="M0 490 100 380l100 110 110-150 120 160 110-120 180 170v410H0Z" fill="#cb765e"/>
+  <path d="M0 625 110 540l120 95 120-125 130 115 120-95 120 120v310H0Z" fill="#ecd1a4"/>
+  <path d="M0 750q180-60 360 0t360 0v210H0z" fill="#5b9e9a"/>
+  <path d="M0 830q180-50 360 0t360 0" fill="none" stroke="#d7eee0" stroke-width="20"/>
+</svg>

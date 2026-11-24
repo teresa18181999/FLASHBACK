@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 960" role="img" aria-labelledby="title">
+  <title id="title">Ilustración genérica de una tarta de cumpleaños</title>
+  <rect width="720" height="960" fill="#f3e5cf"/><path d="M0 730h720v230H0z" fill="#c58b69"/>
+  <path d="M165 580h390v230H165z" fill="#e9a78c"/><path d="M165 580q55 65 110 0t110 0 110 0 60 0" fill="#f9e8cb"/>
+  <path d="M205 580V430m100 150V400m105 180V430m100 150V400" stroke="#718f7e" stroke-width="18"/>
+  <path d="M205 420q-20-45 0-68 20 23 0 68m100 20q-20-45 0-68 20 23 0 68m105 20q-20-45 0-68 20 23 0 68m100-20q-20-45 0-68 20 23 0 68" fill="#e2a947"/>
+  <ellipse cx="360" cy="820" rx="260" ry="55" fill="#f3dfb9"/>
+</svg>

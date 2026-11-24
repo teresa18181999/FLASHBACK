@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 960" role="img" aria-labelledby="title">
+  <title id="title">Ilustración genérica de copas en una fiesta</title>
+  <rect width="720" height="960" fill="#e8d4b8"/><path d="M0 0h720v490H0z" fill="#8ba79b"/>
+  <path d="M150 250h170l-25 210q-60 75-120 0zM400 220h170l-25 240q-60 75-120 0z" fill="#f6e8cd" opacity=".9"/>
+  <path d="M170 340h130l-10 75q-55 60-110 0zM420 315h130l-10 100q-55 60-110 0z" fill="#e6b65c"/>
+  <path d="M235 510v180m250-180v180m-85 0h170m-420 0h170" stroke="#8b705c" stroke-width="18"/>
+  <path d="M0 760h720v200H0z" fill="#bc745b"/><circle cx="130" cy="160" r="22" fill="#e9b565"/><circle cx="620" cy="130" r="17" fill="#df8a70"/>
+</svg>

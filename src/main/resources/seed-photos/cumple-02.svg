@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 960" role="img" aria-labelledby="title">
+  <title id="title">Ilustración genérica de una pista de baile</title>
+  <rect width="720" height="960" fill="#3d5267"/><circle cx="170" cy="170" r="90" fill="#d27769" opacity=".8"/><circle cx="560" cy="250" r="105" fill="#e6b45e" opacity=".75"/>
+  <path d="M0 670h720v290H0z" fill="#243b4d"/><path d="M230 410 320 345l70 105-62 180-130-20z" fill="#8ac0ad"/>
+  <circle cx="285" cy="300" r="58" fill="#efc08a"/><path d="M400 470 500 390l72 95-65 170-145-12z" fill="#da8b73"/>
+  <circle cx="478" cy="345" r="54" fill="#edc28f"/><path d="M110 790h500" stroke="#f2d390" stroke-width="15"/>
+</svg>

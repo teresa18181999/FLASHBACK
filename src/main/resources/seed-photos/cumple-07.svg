@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 960" role="img" aria-labelledby="title">
+  <title id="title">Ilustración genérica de una celebración con guirnaldas</title>
+  <rect width="720" height="960" fill="#dce4d5"/><path d="M35 150q330 245 650 0" fill="none" stroke="#8d6256" stroke-width="13"/>
+  <path d="m130 190 70 20-42 85zm150 90 72 10-48 78zm170 20 70-18-20 83zm130-100 70-25-10 90" fill="#d77b68"/>
+  <path d="M0 680h720v280H0z" fill="#af7157"/><circle cx="235" cy="455" r="70" fill="#e7b689"/><circle cx="480" cy="440" r="70" fill="#e7b689"/>
+  <path d="M125 760q12-255 110-255t110 255z" fill="#71998a"/><path d="M370 760q12-255 110-255t110 255z" fill="#d59b57"/>
+  <path d="M255 450h65m160-15h65" stroke="#805445" stroke-width="10" stroke-linecap="round"/>
+</svg>
