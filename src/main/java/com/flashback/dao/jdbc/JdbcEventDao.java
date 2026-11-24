@@ -29,6 +29,18 @@ public final class JdbcEventDao extends AbstractJdbcDao implements EventDao {
     }
 
     @Override
+    public Optional<Event> findByIdForUpdate(long id) {
+        return queryOne("""
+                        SELECT id, tipo_id, anfitrion_id, nombre, fecha_inicio, hora_revelado,
+                            max_fotos, codigo_invitacion
+                        FROM eventos
+                        WHERE id = ?
+                        FOR UPDATE
+                        """,
+                statement -> statement.setLong(1, id), JdbcEventDao::mapEvent);
+    }
+
+    @Override
     public Optional<Event> findByInvitationCode(String invitationCode) {
         return queryOne("""
                         SELECT id, tipo_id, anfitrion_id, nombre, fecha_inicio, hora_revelado,

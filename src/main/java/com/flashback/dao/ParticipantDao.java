@@ -7,4 +7,6 @@ import java.util.List;
 
 public interface ParticipantDao extends CrudDao<ParticipantId, Participant> {
     List<Participant> findByEventId(long eventId);
+
+    java.util.Optional<Participant> findByIdForUpdate(ParticipantId id);
 }

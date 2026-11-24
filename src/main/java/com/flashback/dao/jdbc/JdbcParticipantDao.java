@@ -31,6 +31,20 @@ public final class JdbcParticipantDao extends AbstractJdbcDao implements Partici
     }
 
     @Override
+    public Optional<Participant> findByIdForUpdate(ParticipantId id) {
+        return queryOne("""
+                        SELECT evento_id, usuario_id, estado, disparos_realizados, fecha_union
+                        FROM participantes
+                        WHERE evento_id = ? AND usuario_id = ?
+                        FOR UPDATE
+                        """,
+                statement -> {
+                    statement.setLong(1, id.eventId());
+                    statement.setLong(2, id.userId());
+                }, JdbcParticipantDao::mapParticipant);
+    }
+
+    @Override
     public List<Participant> findAll() {
         return query("""
                         SELECT evento_id, usuario_id, estado, disparos_realizados, fecha_union

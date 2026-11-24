@@ -92,6 +92,24 @@
 - Aceptó explícitamente JDK 24 con destino Java 21 para cerrar la fase 3 y reservó la prueba con JDK 21 para su entorno Docker.
 - Solicitó `Flashback2026` para las cinco cuentas y cobertura DAO ampliada; no autorizó comenzar la fase 4.
 
+## Cierre de fase 4 — servicios y reglas de negocio
+
+### Prompt recibido
+- La arquitecta aprobó la fase 3 y solicitó implementar servicios con reglas de negocio, transacciones y pruebas Mockito para cuotas, revelado, votos, eventos, invitaciones, expulsión y acceso.
+- Excluyó pruebas de concurrencia con conexiones reales y solicitó ejecutar `.\mvnw.cmd -B test`, registrar el resultado y hacer commit sin comenzar la fase 5.
+
+### Decisiones y verificación
+- `AuthService` aplica BCrypt, validación de registro, bloqueo de cuentas, comprobación de contraseña y preferencias. `EventService`, `PhotoService`, `VoteService`, `ChallengeService` y `AdminService` implementan las reglas de eventos, participantes, fotos, retos, votos y moderación.
+- `JdbcTransactionManager` crea todos los DAO sobre una misma conexión y confirma o revierte la transacción. Los archivos se borran tras el commit; si falla el alta de una foto, se intenta borrar el archivo nuevo como compensación.
+- Las cuotas y el cambio de `max_fotos` usan bloqueos de filas; una cuota consumida no se recupera al borrar una foto. Las invitaciones expulsadas no permiten reingreso, y se traducen duplicados de unión/voto a `409`.
+- Antes del revelado, el DTO de disparos expone solo conteos y números; el contenido y las rutas quedan en almacenamiento privado. La subida acepta JPEG/PNG decodificables, con límites de 10 MiB y 24 MP; SVG solo se lee desde los recursos sembrados.
+- `ServiceBusinessRulesTest`, `JdbcTransactionManagerTest` y `PrivatePhotoStorageTest` cubren reglas solicitadas, rollback/commit, compensación de archivos, formatos inválidos y traversal. No se hicieron pruebas de concurrencia con conexiones reales, según lo acordado.
+- `.\mvnw.cmd -B test` con JDK 24 y destino Java 21: 38 pruebas aprobadas, 0 fallos, 0 errores y 0 omitidas. El log muestra un warning de auto-attach y un error de apertura del JAR de agente Byte Buddy local, pero Maven termina con éxito.
+- No se implementaron controladores REST ni frontend; la fase 5 no se inició. La validación adicional con JDK 21 en Docker queda a cargo de la arquitecta.
+
+### Correcciones de la arquitecta
+- Aprobó la fase 3 y solicitó implementar fase 4 con los casos límite enumerados; excluyó expresamente pruebas de concurrencia con conexiones reales y no autorizó empezar la fase 5.
+
 ## Maven Wrapper
 
 ### Prompt recibido
