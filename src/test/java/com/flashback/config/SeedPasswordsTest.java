@@ -14,11 +14,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SeedPasswordsTest {
-    private static final String TEST_PASSWORD = "password";
+    private static final String TEST_PASSWORD = "Flashback2026";
     private static final Pattern BCRYPT_HASH = Pattern.compile("\\$2a\\$10\\$[./A-Za-z0-9]{53}");
 
     @Test
     void allDevelopmentUsersUseTheDocumentedBcryptPassword() throws IOException {
+        assertTrue(TEST_PASSWORD.length() >= 8);
+        assertTrue(TEST_PASSWORD.chars().anyMatch(Character::isUpperCase));
+        assertTrue(TEST_PASSWORD.chars().anyMatch(Character::isDigit));
+
         String initSql = Files.readString(Path.of("db", "init.sql"), StandardCharsets.UTF_8);
         int usersStart = initSql.indexOf("INSERT INTO usuarios");
         int eventsStart = initSql.indexOf("INSERT INTO eventos", usersStart);

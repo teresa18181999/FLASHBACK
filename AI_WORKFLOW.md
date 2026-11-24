@@ -38,7 +38,7 @@
 - Solicitud de agregar imágenes genéricas, copiarlas a `UPLOADS_DIR` al iniciar si faltan, probar los hashes con BCrypt, registrar esta corrección y hacer commit antes de iniciar la fase 3.
 
 ### Decisiones tomadas
-- Se conservaron las tablas y restricciones aprobadas. Las cinco cuentas de prueba son Teresa Pedrero, Lucía García, Javi Pérez, Nora Sánchez y `admin@flashback.app`; comparten la contraseña `password`, solo para desarrollo local, almacenada como BCrypt.
+- Se conservaron las tablas y restricciones aprobadas. Las cinco cuentas de prueba son Teresa Pedrero, Lucía García, Javi Pérez, Nora Sánchez y `admin@flashback.app`; en la primera corrección de semillas compartían `password`, sustituida después por `Flashback2026` a petición de la arquitecta.
 - `Escapada a Lisboa` tiene cuatro participantes, cinco fotos ocultas y cuotas coherentes. `Cumple de Lucía` tiene los mismos cuatro participantes, ocho fotos, cuatro votos con tres para la foto de «El brindis» de Lucía y un reporte `PENDIENTE`; las cuotas coinciden con las fotos insertadas.
 - Se agregaron 13 ilustraciones SVG genéricas bajo `src/main/resources/seed-photos/`. El listener Servlet copia solo los recursos ausentes a `UPLOADS_DIR/seed-photos` y conserva cualquier archivo existente.
 - Se añadieron pruebas para validar la contraseña común contra cada hash del SQL, comprobar que todas las rutas sembradas existen tras la copia idempotente y que Tomcat registra el listener.
@@ -66,10 +66,31 @@
 - Durante la implementación inicial se intentó `mvn -B test`, pero Maven y Java no estaban disponibles en `PATH`.
 - Con Maven Wrapper y JDK 24, compilando con destino Java 21, la primera ejecución completa tuvo 10 pruebas aprobadas y 1 fallida: el hash BCrypt del SQL no correspondía a la contraseña documentada `password`.
 - Se generó un hash con `jbcrypt 0.4` (coste 10) y se reemplazó el valor en las cinco cuentas. La ejecución posterior de `.\mvnw.cmd -B test` terminó correctamente: 11 pruebas, 0 fallos, 0 errores y 0 omitidas.
-- JDK 21 no está instalado en este entorno; la validación requerida con esa versión sigue pendiente antes de cerrar la fase 3.
+- En ese momento quedaba pendiente validar con JDK 21; posteriormente la arquitecta aceptó la validación con JDK 24 y destino Java 21, y confirmó que ejecutará la prueba con JDK 21 en Docker.
 
 ### Correcciones de la arquitecta
 - No se recibieron correcciones de código de fase 3 durante esta implementación.
+
+## Cierre de fase 3 — contraseña de prueba y cobertura DAO
+
+### Prompt recibido
+- La arquitecta aprobó cerrar la validación con JDK 24 compilando para Java 21 y realizará por su cuenta una comprobación adicional con JDK 21 en Docker.
+- Solicitó cambiar la contraseña común de las cinco cuentas a `Flashback2026`, regenerar y probar el hash BCrypt, ampliar las pruebas CRUD/límite de cada DAO, ejecutar `.\mvnw.cmd -B test`, registrar el resultado y hacer commit sin iniciar la fase 4.
+
+### Decisiones tomadas
+- Se generó un hash BCrypt de coste 10 para `Flashback2026` y se aplicó a las cinco semillas de `db/init.sql`. `SeedPasswordsTest` comprueba cada hash real y verifica que la contraseña tenga al menos ocho caracteres, una mayúscula y un número.
+- Se amplió `JdbcDaoIntegrationTest` para los ocho DAO: crear, leer, actualizar cuando aplica, borrar, registros inexistentes, duplicados donde hay unicidad y referencias foráneas inválidas donde existen. Los retos permiten descripciones repetidas según el esquema aprobado.
+- Una transacción de prueba inserta datos en las ocho tablas y confirma que `rollback()` los revierte sin que los DAO cierren la conexión prestada.
+- No se implementaron servicios ni controladores REST; la fase 4 permanece pendiente de autorización.
+
+### Verificación
+- La ejecución focalizada encontró 9 pruebas DAO aprobadas; la verificación BCrypt falló inicialmente contra el hash antiguo, confirmando que el test detectaba la discrepancia.
+- `.\mvnw.cmd -B test` con JDK 24 y destino Java 21 finalizó correctamente: 16 pruebas, 0 fallos, 0 errores y 0 omitidas.
+- La validación adicional con JDK 21 en Docker queda a cargo de la arquitecta y no bloquea el cierre autorizado de esta fase.
+
+### Correcciones de la arquitecta
+- Aceptó explícitamente JDK 24 con destino Java 21 para cerrar la fase 3 y reservó la prueba con JDK 21 para su entorno Docker.
+- Solicitó `Flashback2026` para las cinco cuentas y cobertura DAO ampliada; no autorizó comenzar la fase 4.
 
 ## Maven Wrapper
 

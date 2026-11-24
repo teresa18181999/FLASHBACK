@@ -147,23 +147,23 @@ INSERT INTO tipos_evento (id, nombre) VALUES
     (5, 'Festival'),
     (6, 'Otro');
 
--- Cuentas de prueba: la contraseña común es "password" (solo para desarrollo local).
+-- Cuentas de prueba: la contraseña común es "Flashback2026" (solo para desarrollo local).
 -- El hash es BCrypt; no se guarda ninguna contraseña en claro.
 INSERT INTO usuarios (id, nombre, email, password_hash, bio, rol) VALUES
     (1, 'Administración Flashback', 'admin@flashback.app',
-     '$2a$10$VusidfskH/2IO.zZx.EXRenCIa2j6YvKYXWMHrXGS6hUWllZMT782',
+     '$2a$10$i0Dg7Iu7mgsoXbWS7JlgTeLurAicjF/oh.WqcHJKQ40FDwkPU5ahm',
      'Cuenta ADMIN para pruebas locales.', 'ADMIN'),
     (2, 'Teresa Pedrero', 'teresa@gmail.com',
-     '$2a$10$VusidfskH/2IO.zZx.EXRenCIa2j6YvKYXWMHrXGS6hUWllZMT782',
+     '$2a$10$i0Dg7Iu7mgsoXbWS7JlgTeLurAicjF/oh.WqcHJKQ40FDwkPU5ahm',
      'Anfitriona de Escapada a Lisboa.', 'USUARIO'),
     (3, 'Lucía García', 'lucia@gmail.com',
-     '$2a$10$VusidfskH/2IO.zZx.EXRenCIa2j6YvKYXWMHrXGS6hUWllZMT782',
+     '$2a$10$i0Dg7Iu7mgsoXbWS7JlgTeLurAicjF/oh.WqcHJKQ40FDwkPU5ahm',
      'Anfitriona de Cumple de Lucía.', 'USUARIO'),
     (4, 'Javi Pérez', 'javi@gmail.com',
-     '$2a$10$VusidfskH/2IO.zZx.EXRenCIa2j6YvKYXWMHrXGS6hUWllZMT782',
+     '$2a$10$i0Dg7Iu7mgsoXbWS7JlgTeLurAicjF/oh.WqcHJKQ40FDwkPU5ahm',
      'Participante de prueba.', 'USUARIO'),
     (5, 'Nora Sánchez', 'nora@gmail.com',
-     '$2a$10$VusidfskH/2IO.zZx.EXRenCIa2j6YvKYXWMHrXGS6hUWllZMT782',
+     '$2a$10$i0Dg7Iu7mgsoXbWS7JlgTeLurAicjF/oh.WqcHJKQ40FDwkPU5ahm',
      'Participante de prueba.', 'USUARIO');
 
 INSERT INTO eventos (id, tipo_id, anfitrion_id, nombre, fecha_inicio, hora_revelado, max_fotos, codigo_invitacion) VALUES
