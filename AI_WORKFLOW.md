@@ -165,3 +165,9 @@
 
 ### Correcciones de la arquitecta
 - Aprobó fase 5 y autorizó exclusivamente frontend de usuario A–D, con requisitos visuales, de cámara, privacidad y validación descritos; indicó que fase 7 debe esperar autorización expresa.
+
+## Corrección manual del despliegue Docker
+
+### Prompt y corrección de la arquitecta
+- Solicitó un commit separado para sus archivos `Dockerfile`, `.dockerignore` y `docker-compose.yml`, sin modificar su contenido ni incluir `.env`; la fase 7 permanece pendiente de autorización.
+- Corrigió manualmente el `Dockerfile` añadiendo `COPY db ./db`: dos tests leen `db/init.sql` y fallaban dentro del contenedor cuando ese directorio no se copiaba.
