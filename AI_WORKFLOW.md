@@ -63,7 +63,22 @@
 - Se añadieron pruebas H2 para CRUD, claves duplicadas, relaciones/FK, inexistentes, rollback multitabla y la conexión prestada.
 
 ### Verificación
-- Se intentó `mvn -B test` después de añadir las pruebas DAO; no arrancó porque `mvn` no está disponible en `PATH`. El comando `java` tampoco está disponible, así que las pruebas y la compilación permanecen sin validar.
+- Durante la implementación inicial se intentó `mvn -B test`, pero Maven y Java no estaban disponibles en `PATH`.
+- Con Maven Wrapper y JDK 24, compilando con destino Java 21, la primera ejecución completa tuvo 10 pruebas aprobadas y 1 fallida: el hash BCrypt del SQL no correspondía a la contraseña documentada `password`.
+- Se generó un hash con `jbcrypt 0.4` (coste 10) y se reemplazó el valor en las cinco cuentas. La ejecución posterior de `.\mvnw.cmd -B test` terminó correctamente: 11 pruebas, 0 fallos, 0 errores y 0 omitidas.
+- JDK 21 no está instalado en este entorno; la validación requerida con esa versión sigue pendiente antes de cerrar la fase 3.
 
 ### Correcciones de la arquitecta
 - No se recibieron correcciones de código de fase 3 durante esta implementación.
+
+## Maven Wrapper
+
+### Prompt recibido
+- Solicitud de agregar Maven Wrapper porque Maven no está instalado en Windows; usar siempre `.\mvnw.cmd -B test` para las pruebas y documentar el cambio aquí y en `README.md`.
+
+### Decisiones tomadas
+- Se añadieron los scripts oficiales Maven Wrapper 3.3.4 (`mvnw` y `mvnw.cmd`) en modalidad `only-script`, con Maven 3.9.9 fijado en `.mvn/wrapper/maven-wrapper.properties`.
+- Las pruebas en Windows se ejecutarán con `.\mvnw.cmd -B test`; el Wrapper descarga Maven y sus dependencias al ejecutarse por primera vez. Sigue siendo necesario un JDK 21 y acceso a Internet.
+
+### Verificación
+- Se intentó `.\mvnw.cmd -B test`; el Wrapper llegó al lanzador de Maven, pero terminó con código 1 antes de ejecutar pruebas porque `JAVA_HOME` está vacío y `java` no está disponible en `PATH`. La ejecución correcta de las pruebas queda pendiente de un JDK 21 utilizable.

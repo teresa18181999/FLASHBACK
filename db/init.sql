@@ -151,19 +151,19 @@ INSERT INTO tipos_evento (id, nombre) VALUES
 -- El hash es BCrypt; no se guarda ninguna contraseña en claro.
 INSERT INTO usuarios (id, nombre, email, password_hash, bio, rol) VALUES
     (1, 'Administración Flashback', 'admin@flashback.app',
-     '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+     '$2a$10$VusidfskH/2IO.zZx.EXRenCIa2j6YvKYXWMHrXGS6hUWllZMT782',
      'Cuenta ADMIN para pruebas locales.', 'ADMIN'),
     (2, 'Teresa Pedrero', 'teresa@gmail.com',
-     '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+     '$2a$10$VusidfskH/2IO.zZx.EXRenCIa2j6YvKYXWMHrXGS6hUWllZMT782',
      'Anfitriona de Escapada a Lisboa.', 'USUARIO'),
     (3, 'Lucía García', 'lucia@gmail.com',
-     '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+     '$2a$10$VusidfskH/2IO.zZx.EXRenCIa2j6YvKYXWMHrXGS6hUWllZMT782',
      'Anfitriona de Cumple de Lucía.', 'USUARIO'),
     (4, 'Javi Pérez', 'javi@gmail.com',
-     '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+     '$2a$10$VusidfskH/2IO.zZx.EXRenCIa2j6YvKYXWMHrXGS6hUWllZMT782',
      'Participante de prueba.', 'USUARIO'),
     (5, 'Nora Sánchez', 'nora@gmail.com',
-     '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy',
+     '$2a$10$VusidfskH/2IO.zZx.EXRenCIa2j6YvKYXWMHrXGS6hUWllZMT782',
      'Participante de prueba.', 'USUARIO');
 
 INSERT INTO eventos (id, tipo_id, anfitrion_id, nombre, fecha_inicio, hora_revelado, max_fotos, codigo_invitacion) VALUES
