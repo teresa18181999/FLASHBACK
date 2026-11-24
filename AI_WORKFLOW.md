@@ -143,3 +143,25 @@
 
 ### Correcciones de la arquitecta
 - Aprobó fase 4 y autorizó fase 5 con las exclusiones y condiciones de sesión, autorización, captura y revelado indicadas; solicitó además el commit separado de los tres archivos de despliegue y prohibió incluir `.env`.
+
+## Fase 6 — frontend de usuario A–D
+
+### Prompt recibido
+- La arquitecta aprobó fase 5 y autorizó crear el frontend de usuario A–D en móvil, iPad y PC siguiendo los wireframes. Solicitó navegación inferior móvil, rail de iconos en iPad y barra lateral en PC, con la API REST de fase 5 mediante `fetch`.
+- Para cámara pidió `getUserMedia` y captura en `canvas`, sin galería ni input de archivo, sin vista previa y con confirmación «Foto guardada · te quedan X»; antes del revelado, únicamente disparos enmascarados y números. Si no hay cámara, pidió la pantalla «Sin cámara» con QR para continuar en móvil.
+- Solicitó paleta y fuentes especificadas, estados de carga/error/vacío, mostrar como «Próximamente» descarga de fotos, avatar, recuperación y avisos, ejecutar ` .\mvnw.cmd -B test`, documentar y crear commit; no iniciar fase 7.
+
+### Decisiones tomadas
+- El frontend vive en `src/main/webapp/index.html`, `assets/css/app.css` y `assets/js/app.js`; adapta navegación, formularios, eventos, cámara/revelado y perfil a los tres tamaños, con Poppins/Space Mono y colores acordados.
+- Las llamadas API se construyen bajo el contexto actual del WAR, usan credenciales same-origin y manejan sesión/error JSON. Como el registro no inicia una sesión, el navegador ejecuta login después de registrar.
+- La captura usa `getUserMedia`, `canvas.toBlob` y multipart `image`; se detienen los tracks al salir y no se conserva/renderiza una previsualización. Antes del revelado la interfaz usa exclusivamente `GET /events/{id}/shots`; las imágenes se solicitan por `/photos/{id}/content` solo tras el revelado indicado por el servidor.
+- Se añadió lectura QR mediante `BarcodeDetector` cuando el navegador la soporta, además de entrada manual; el generador de QR `qrcodejs` se carga desde cdnjs y la pantalla conserva un enlace de invitación si el script no está disponible. Cámara y QR requieren HTTPS o `localhost` según el navegador.
+- Las funciones expresamente excluidas aparecen como «Próximamente». No se implementó administración ni ninguna parte de fase 7.
+
+### Verificación
+- `node --check src/main/webapp/assets/js/app.js`: sintaxis correcta.
+- ` .\mvnw.cmd -B test` con JDK 24 y destino Java 21: 49 pruebas aprobadas, 0 fallos, 0 errores y 0 omitidas. Maven mostró advertencias de acceso nativo/`Unsafe` y de auto-adjuntar Byte Buddy, sin afectar el resultado.
+- La inspección del IDE no informó errores; dejó advertencias de tipado dinámico de JavaScript y de biblioteca QR remota. No se contó con una ejecución en navegador para comprobar visualmente la consola en los tres tamaños.
+
+### Correcciones de la arquitecta
+- Aprobó fase 5 y autorizó exclusivamente frontend de usuario A–D, con requisitos visuales, de cámara, privacidad y validación descritos; indicó que fase 7 debe esperar autorización expresa.

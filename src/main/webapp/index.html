@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0E0E0E">
+    <meta name="description" content="Flashback: vívelo ahora, revélalo después.">
+    <title>Flashback · Vívelo ahora</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23FFD23F'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-family='Arial' font-weight='800' font-size='44' fill='%230E0E0E'%3EF%3C/text%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/app.css">
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script defer src="assets/js/app.js"></script>
+</head>
+<body>
+<div id="app" class="app-root">
+    <main class="boot-state" aria-live="polite">
+        <span class="brand-mark" aria-hidden="true">F</span>
+        <p>Preparando tu carrete…</p>
+    </main>
+</div>
+<div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+<dialog id="modal" class="modal" aria-labelledby="modal-title">
+    <div class="modal-frame">
+        <button class="icon-button modal-close" type="button" data-close-modal aria-label="Cerrar">×</button>
+        <div id="modal-content"></div>
+    </div>
+</dialog>
+<noscript>Flashback necesita JavaScript para conectar con tus eventos.</noscript>
+</body>
+</html>
