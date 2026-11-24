@@ -49,3 +49,21 @@
 
 ### Correcciones de la arquitecta
 - Aprobó el esquema de fase 2 y pidió ajustar sus semillas a los wireframes; autorizó iniciar la fase 3 después del commit de esta corrección.
+
+## Fase 3 — Modelo, DTO y DAO
+
+### Prompt recibido
+- Autorización explícita de la arquitecta para comenzar la fase 3 después de cerrar la corrección de semillas de fase 2.
+
+### Decisiones tomadas
+- Se modelaron las ocho tablas con records internos, enums para roles/estados y claves compuestas para participantes y votos.
+- Los DTO no incluyen hashes de contraseña ni rutas privadas de fotos, y no dependen de tipos de modelo internos.
+- Los contratos CRUD usan `Optional`, listas y claves generadas; los DAO JDBC reciben una `Connection` prestada, cierran `PreparedStatement`/`ResultSet` pero no la conexión, para permitir transacciones compartidas por el servicio.
+- Las sentencias SQL son fijas y parametrizadas; los errores SQL se convierten en excepciones de acceso a datos y duplicados. H2 se usa solo en pruebas mediante un esquema compatible con el subconjunto requerido.
+- Se añadieron pruebas H2 para CRUD, claves duplicadas, relaciones/FK, inexistentes, rollback multitabla y la conexión prestada.
+
+### Verificación
+- Se intentó `mvn -B test` después de añadir las pruebas DAO; no arrancó porque `mvn` no está disponible en `PATH`. El comando `java` tampoco está disponible, así que las pruebas y la compilación permanecen sin validar.
+
+### Correcciones de la arquitecta
+- No se recibieron correcciones de código de fase 3 durante esta implementación.

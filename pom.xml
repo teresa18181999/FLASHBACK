@@ -14,6 +14,7 @@
         <maven.compiler.release>21</maven.compiler.release>
         <junit.version>5.12.2</junit.version>
         <hikaricp.version>7.1.0</hikaricp.version>
+        <h2.version>2.3.232</h2.version>
         <mysql-connector.version>9.7.0</mysql-connector.version>
     </properties>
 
@@ -44,6 +45,12 @@
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <version>${h2.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
