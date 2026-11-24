@@ -133,6 +133,20 @@ public final class PhotoService {
         }
     }
 
+    public PhotoDto getMetadata(long userId, long photoId) {
+        return transactionManager.execute(daos -> {
+            Photo photo = daos.photos().findById(photoId)
+                    .orElseThrow(() -> new ServiceException(404, "PHOTO_NOT_FOUND", "La foto no existe."));
+            Event event = ServiceSupport.requireEvent(daos, photo.eventId());
+            ServiceSupport.requireActiveParticipant(daos, photo.eventId(), userId);
+            ServiceSupport.requireRevealed(event, clock);
+            if (photo.withdrawn()) {
+                throw new ServiceException(404, "PHOTO_NOT_FOUND", "La foto no existe.");
+            }
+            return ServiceSupport.toDto(photo);
+        });
+    }
+
     public void delete(long userId, long photoId) {
         String path = transactionManager.execute(daos -> {
             ServiceSupport.requireActiveUser(daos, userId);

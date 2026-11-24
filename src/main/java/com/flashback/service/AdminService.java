@@ -1,6 +1,7 @@
 package com.flashback.service;
 
 import com.flashback.dto.AdminStatsDto;
+import com.flashback.dto.EventDto;
 import com.flashback.dto.PhotoContentDto;
 import com.flashback.dto.ReportDto;
 import com.flashback.dto.UserDto;
@@ -46,6 +47,13 @@ public final class AdminService {
         return transactionManager.execute(daos -> {
             ServiceSupport.requireAdmin(daos, adminId);
             return daos.users().findAll().stream().map(ServiceSupport::toDto).toList();
+        });
+    }
+
+    public List<EventDto> events(long adminId) {
+        return transactionManager.execute(daos -> {
+            ServiceSupport.requireAdmin(daos, adminId);
+            return daos.events().findAll().stream().map(ServiceSupport::toDto).toList();
         });
     }
 
@@ -118,11 +126,11 @@ public final class AdminService {
             ServiceSupport.requireAdmin(daos, adminId);
             Photo found = daos.photos().findById(photoId)
                     .orElseThrow(() -> new ServiceException(404, "PHOTO_NOT_FOUND", "La foto no existe."));
+            Event event = ServiceSupport.requireEvent(daos, found.eventId());
+            ServiceSupport.requireRevealed(event, clock);
             if (found.withdrawn() || daos.reports().findAll().stream().noneMatch(report -> report.photoId() == photoId)) {
                 throw new ServiceException(404, "PHOTO_NOT_FOUND", "La foto reportada no existe.");
             }
-            Event event = ServiceSupport.requireEvent(daos, found.eventId());
-            ServiceSupport.requireRevealed(event, clock);
             return found;
         });
         try {

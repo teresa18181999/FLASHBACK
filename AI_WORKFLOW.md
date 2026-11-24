@@ -121,3 +121,25 @@
 
 ### Verificación
 - Se intentó `.\mvnw.cmd -B test`; el Wrapper llegó al lanzador de Maven, pero terminó con código 1 antes de ejecutar pruebas porque `JAVA_HOME` está vacío y `java` no está disponible en `PATH`. La ejecución correcta de las pruebas queda pendiente de un JDK 21 utilizable.
+
+## Fase 5 — API REST, sesión y autorización
+
+### Prompt recibido
+- La arquitecta aprobó la fase 4 y solicitó implementar controladores Servlet REST con Jackson, validación, errores JSON `{code, message}`, registro/login/logout con BCrypt y sesión renovada, cookie `HttpOnly` y `SameSite=Strict`, filtro de sesión que invalida cuentas bloqueadas y filtro de rol `ADMIN`.
+- Solicitó que la captura multipart devuelva únicamente número de disparo y fotos restantes, que el único endpoint de contenido sea `/api/photos/{id}/content` y que responda `403` antes del revelado incluso al autor o administrador.
+- Excluyó expresamente ZIP, CSV, recuperación de contraseña, avatar y avisos; pidió tests HTTP para 401, 403, 409 y 400, ejecutar `.\mvnw.cmd -B test`, documentar y hacer commit de fase 5, seguido de un commit aparte para `docker-compose.yml`, `.env.example` y `.gitignore`, sin incluir `.env`.
+
+### Decisiones tomadas
+- El listener inicializa y cierra pool/servicios; `web.xml` declara `HttpOnly`, filtros y sesión, mientras `META-INF/context.xml` establece `SameSite=Strict`. No se añade token CSRF, según la solicitud.
+- Las respuestas de error contienen solo `code` y `message`; identificadores se validan en rutas y cuerpos. Las fechas `LocalDateTime` se serializan como ISO 8601 UTC y las entradas con offset se convierten a UTC.
+- La captura exige multipart `image`, firma JPEG/PNG y decodificación correcta, con límite de 10 MiB y 24 MP; la respuesta tiene solo `shotNumber` y `remainingPhotos`. Solo `/api/photos/{id}/content` devuelve bytes; el servicio verifica revelado antes de leer el archivo para todos los roles.
+- Endpoints incluidos: `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/session`; `GET/PATCH/DELETE /api/me`, `PUT /api/me/password`, `GET /api/me/stats`, `GET /api/me/winning-photos`, `GET/PATCH /api/me/preferences`; `GET /api/event-types`, `GET/POST /api/events`, `POST /api/events/join`, `GET/PATCH/DELETE /api/events/{eventId}`, `GET /api/events/{eventId}/invitation`, `GET /api/events/{eventId}/participants`, `DELETE /api/events/{eventId}/participants/{userId}`, `GET/POST /api/events/{eventId}/challenges`, `PATCH/DELETE /api/events/{eventId}/challenges/{challengeId}`, `GET /api/events/{eventId}/shots`, `GET/POST /api/events/{eventId}/photos`, `POST /api/events/{eventId}/votes`, `GET /api/events/{eventId}/results`, `GET/DELETE /api/photos/{photoId}`, `GET /api/photos/{photoId}/content`, `POST /api/photos/{photoId}/reports`; administración: `GET /api/admin/stats`, `GET /api/admin/events`, `GET /api/admin/users`, `GET/DELETE /api/admin/users/{userId}`, `PATCH /api/admin/users/{userId}/status`, `GET /api/admin/reports`, `PATCH /api/admin/reports/{reportId}` y `DELETE /api/admin/photos/{photoId}`.
+- No se añadieron endpoints de ZIP, CSV, recuperación de contraseña, avatar ni avisos. Se deja intacto el contenido de los archivos de despliegue y se excluye `.env` de ambos commits.
+
+### Verificación
+- `ApiControllerTest` prueba 401 sin sesión, 403 sin rol ADMIN, 403 para foto propia y admin antes del revelado, 409 por cuota, 400 por entrada JSON e imagen inválida, respuesta reducida del disparo, renovación de sesión y cierre de sesión de usuario bloqueado.
+- `.\mvnw.cmd -B test` con JDK 24 y destino Java 21: 49 pruebas aprobadas, 0 fallos, 0 errores y 0 omitidas. Maven compiló las 80 fuentes principales y 8 clases de prueba; aparece un warning/error local al intentar auto-adjuntar Byte Buddy, pero las pruebas finalizan correctamente.
+- La inspección del IDE no resolvió Jackson en su classpath, aunque Maven Wrapper descargó la dependencia y compiló y ejecutó la suite correctamente; queda como discrepancia de sincronización del IDE, no como fallo de compilación Maven.
+
+### Correcciones de la arquitecta
+- Aprobó fase 4 y autorizó fase 5 con las exclusiones y condiciones de sesión, autorización, captura y revelado indicadas; solicitó además el commit separado de los tres archivos de despliegue y prohibió incluir `.env`.
