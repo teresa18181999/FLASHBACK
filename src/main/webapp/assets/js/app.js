@@ -431,13 +431,14 @@
     function bannerArt(typeName) {
         const type = String(typeName || '').toLowerCase();
         let art;
-        if (type.includes('viaje')) art = '<circle cx="145" cy="30" r="17"/><path d="M0 105 53 48l30 32 22-24 55 49Z"/><path d="M32 105 75 66l37 39"/>';
-        else if (type.includes('festival')) art = '<path d="M32 105V32h96v73M23 32h114L80 8Z"/><path d="M54 105V65h52v40M80 65v40M12 52l12-10m112 0 12 10"/>';
-        else if (type.includes('fiesta')) art = '<path d="M18 22 80 50l62-28M32 28l4 15 10-9m28 13 6 14 7-14m27-13 10 9 4-15"/><circle cx="48" cy="80" r="12"/><circle cx="110" cy="76" r="16"/>';
-        else if (type.includes('boda')) art = '<circle cx="67" cy="64" r="25"/><circle cx="94" cy="64" r="25"/><path d="M80 16c-12-15-26 2 0 18 26-16 12-33 0-18Z"/>';
-        else if (type.includes('cumple')) art = '<path d="M35 100h90V65H35ZM45 65V51h70v14M57 51V36m23 15V31m23 20V36M52 32l5-8 5 8m13-5 5-8 5 8m13 5 5-8 5 8"/>';
-        else art = '<rect x="32" y="32" width="96" height="65" rx="8"/><circle cx="80" cy="64" r="20"/><path d="M48 32l8-12h30l8 12M110 44h5"/>';
-        return `<svg class="banner-art" viewBox="0 0 160 110" aria-hidden="true" focusable="false">${art}</svg>`;
+        if (type.includes('viaje')) art = '<circle cx="176" cy="38" r="18" fill="#f0cfad"/><path d="M20 111 L75 52 Q80 47 85 52 L140 111 Q145 118 136 118 L24 118 Q15 118 20 111 Z" fill="#d89c65"/><path d="M90 111 L139 65 Q144 61 149 65 L210 111 Q218 118 207 118 L94 118 Q84 118 90 111 Z" fill="#e0b547"/><path d="M49 32 Q47 29 51 28 L75 30 L88 17 Q91 14 94 17 L87 33 L99 38 Q102 40 99 42 L82 39 L75 47 Q72 49 71 46 L73 37 Z" fill="#f0cfad"/>';
+        else if (type.includes('festival')) art = '<path d="M35 105 L114 28 Q120 22 126 28 L205 105 Q211 113 201 113 L39 113 Q29 113 35 105 Z" fill="#d89c65"/><path d="M76 107 L115 53 Q120 47 125 53 L164 107 Q168 113 160 113 L80 113 Q72 113 76 107 Z" fill="#e0b547"/><rect x="110" y="76" width="20" height="37" rx="9" fill="#f0cfad"/>';
+        else if (type.includes('fiesta')) art = '<circle cx="70" cy="72" r="28" fill="#d89c65"/><circle cx="139" cy="61" r="34" fill="#e0b547"/><circle cx="187" cy="91" r="19" fill="#f0cfad"/><path d="M39 28 Q120 69 201 28 L192 45 Q120 77 48 45 Z" fill="#f0cfad"/>';
+        else if (type.includes('boda')) art = '<circle cx="93" cy="79" r="36" fill="#e0b547"/><circle cx="147" cy="79" r="36" fill="#d89c65"/><circle cx="93" cy="79" r="22" fill="#f0cfad"/><circle cx="147" cy="79" r="22" fill="#f0cfad"/><path d="M120 43 C95 28 105 13 120 25 C135 13 145 28 120 43 Z" fill="#e0b547"/>';
+        else if (type.includes('cumple')) art = '<rect x="58" y="72" width="124" height="45" rx="12" fill="#d89c65"/><rect x="70" y="57" width="100" height="25" rx="10" fill="#f0cfad"/><rect x="85" y="35" width="10" height="26" rx="5" fill="#e0b547"/><rect x="115" y="30" width="10" height="31" rx="5" fill="#e0b547"/><rect x="145" y="35" width="10" height="26" rx="5" fill="#e0b547"/><circle cx="90" cy="27" r="6" fill="#f0cfad"/><circle cx="120" cy="22" r="6" fill="#f0cfad"/><circle cx="150" cy="27" r="6" fill="#f0cfad"/>';
+        else art = '<circle cx="70" cy="52" r="16" fill="#f0cfad"/><rect x="48" y="70" width="44" height="48" rx="20" fill="#d89c65"/><circle cx="120" cy="43" r="18" fill="#f0cfad"/><rect x="96" y="63" width="48" height="55" rx="22" fill="#e0b547"/><circle cx="170" cy="52" r="16" fill="#f0cfad"/><rect x="148" y="70" width="44" height="48" rx="20" fill="#d89c65"/>';
+        art = art.replaceAll('#f0cfad', '#FFFFFF').replaceAll('#d89c65', '#3DA5D9').replaceAll('#e0b547', '#FFD23F');
+        return `<svg class="banner-art" viewBox="0 0 240 140" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false" opacity=".8">${art}</svg>`;
     }
 
     function coverPhoto(eventId) {
