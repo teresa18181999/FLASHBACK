@@ -193,7 +193,9 @@ public final class EventService {
         return transactionManager.execute(daos -> {
             ServiceSupport.requireActiveParticipant(daos, eventId, userId);
             return daos.participants().findByEventId(eventId).stream()
-                    .map(ServiceSupport::toDto).toList();
+                    .map(participant -> ServiceSupport.toDto(participant,
+                            ServiceSupport.requireUser(daos, participant.userId()).name()))
+                    .toList();
         });
     }
 

@@ -3,6 +3,7 @@
 
     const APP_BASE = new URL('.', window.location.href).pathname;
     const API = `${APP_BASE}api`;
+    const participantActivityTracker = window.FlashbackParticipantActivity.createTracker(() => window.localStorage);
     const root = document.getElementById('app');
     const modal = document.getElementById('modal');
     const modalContent = document.getElementById('modal-content');
@@ -68,6 +69,19 @@
         return new Intl.DateTimeFormat('es-ES', {
             day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', ...options
         }).format(date);
+    }
+
+    function relativeTime(value) {
+        const date = apiDate(value);
+        if (!date) return 'fecha desconocida';
+        const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+        if (seconds < 60) return 'hace menos de 1 min';
+        const minutes = Math.floor(seconds / 60);
+        if (minutes < 60) return `hace ${minutes} min`;
+        const hours = Math.floor(minutes / 60);
+        if (hours < 24) return `hace ${hours} h`;
+        const days = Math.floor(hours / 24);
+        return `hace ${days} ${days === 1 ? 'día' : 'días'}`;
     }
 
     function localDateTimeValue(date) {
@@ -471,10 +485,14 @@
                 revealedByClock ? request(`/events/${eventId}/results`) : Promise.resolve(null)
             ]);
             if (!['event', 'camera', 'invite'].includes(state.view) || String(state.eventId) !== String(eventId)) return;
+            const participants = results[1].status === 'fulfilled' ? results[1].value : [];
+            const newJoins = state.view === 'event' && results[1].status === 'fulfilled'
+                ? participantActivityTracker.observe(eventId, state.user.id, participants) : [];
             state.detail = {
                 event,
                 challenges: results[0].status === 'fulfilled' ? results[0].value : [],
-                participants: results[1].status === 'fulfilled' ? results[1].value : [],
+                participants,
+                newJoins,
                 photoData: results[2].status === 'fulfilled' ? results[2].value : null,
                 results: results[3].status === 'fulfilled' ? results[3].value : null,
                 revealed: revealedByClock && results[2].status === 'fulfilled'
@@ -508,11 +526,15 @@
         const participants = Array.isArray(detail.participants) ? detail.participants : [];
         const completed = new Set(detail.results?.completedChallengeIds || []);
         const activeParticipants = participants.filter(participant => participant.status === 'ACTIVO');
+        const recentActivity = activeParticipants.slice().sort((left, right) =>
+            (apiDate(right.joinedAt)?.getTime() || 0) - (apiDate(left.joinedAt)?.getTime() || 0))
+            .slice(0, 5).map(participant => `<li class="activity-row">${userAvatar(participant.name, 'activity-avatar')}<span><strong>${escapeHtml(participant.name || 'Participante')}</strong> se ha unido al evento <small>· ${escapeHtml(relativeTime(participant.joinedAt))}</small></span></li>`).join('');
+        const newJoinNotice = detail.newJoins?.length ? `<div class="join-notice" role="status"><strong>Desde tu última visita</strong><span>${detail.newJoins.map(participant => `${escapeHtml(participant.name || 'Una persona')} se ha unido al evento · ${escapeHtml(relativeTime(participant.joinedAt))}`).join('<br>')}</span></div>` : '';
         const challengeRows = challenges.length ? challenges.map(challenge => {
             const done = completed.has(challenge.id);
             return `<li class="challenge-row ${done ? 'done' : ''}"><span class="challenge-check" aria-hidden="true">${done ? iconSvg('check') : ''}</span><span style="flex:1">${escapeHtml(challenge.description)}</span>${host && !revealed ? `<button class="text-button small" data-action="edit-challenge" data-challenge-id="${Number(challenge.id)}" aria-label="Editar reto">Editar</button><button class="icon-button challenge-remove" data-action="delete-challenge" data-challenge-id="${Number(challenge.id)}" aria-label="Eliminar reto">${iconSvg('close')}</button>` : ''}</li>`;
         }).join('') : '<li class="muted small">Todavía no hay retos en este evento.</li>';
-        const participantRows = activeParticipants.length ? activeParticipants.map(participant => `<div class="setting-row"><div class="setting-copy"><strong>${Number(participant.userId) === Number(event.hostId) ? 'Anfitrión' : 'Participante'} · #${Number(participant.userId)}</strong><span>${Number(participant.shotsTaken)} de ${Number(event.maxPhotos)} fotos usadas</span></div>${host && Number(participant.userId) !== Number(state.user.id) ? `<button class="button button-quiet button-small" data-action="confirm-expel" data-user-id="${Number(participant.userId)}">Expulsar</button>` : ''}</div>`).join('') : '<p class="muted small">Aún no hay participantes.</p>';
+        const participantRows = activeParticipants.length ? activeParticipants.map(participant => renderParticipantRow(participant, event, host)).join('') : '<p class="muted small">Aún no hay participantes.</p>';
         const actionMarkup = revealed
             ? '<button class="button" data-action="view-reel">Ver el carrete revelado ↓</button>'
             : eventHasStarted(event)
@@ -526,12 +548,23 @@
                 <div class="countdown"><span class="countdown-label">${revealed ? 'ESTE CARRETE YA SE REVELÓ' : eventHasStarted(event) ? 'TIEMPO PARA EL REVELADO' : 'TIEMPO PARA QUE EMPIECE'}</span><div id="countdown-value" class="countdown-value">${escapeHtml(durationUntil(revealed ? event.revealsAt : eventHasStarted(event) ? event.revealsAt : event.startsAt))}</div></div>
                 <div class="inline-actions" style="margin-top:22px">${actionMarkup}${management}</div>
             </section>
+            ${newJoinNotice}
             <div class="detail-columns">
                 <section class="panel-card"><div class="section-header"><div><h2>Retos del evento</h2><p>${revealed ? 'Los retos completados en este carrete.' : '¿Quién se atreve a cumplirlos?'}</p></div></div><ul class="challenge-list">${challengeRows}</ul></section>
-                <section class="panel-card"><div class="section-header"><div><h2>Participantes</h2><p>${activeParticipants.length} personas en el carrete</p></div><span class="participant-count">${activeParticipants.length} ACTIVOS</span></div>${participantRows}</section>
+                <section class="panel-card"><div class="section-header"><div><h2>Participantes</h2><p>${activeParticipants.length} personas en el carrete</p></div><span class="participant-count">${activeParticipants.length} ACTIVOS</span></div><div class="participant-list">${participantRows}</div><div class="activity-heading"><h3>Actividad reciente</h3><span>ÚLTIMAS INCORPORACIONES</span></div><ul class="activity-list">${recentActivity || '<li class="muted small">Todavía no hay actividad.</li>'}</ul></section>
             </div>
             ${shotsOrPhotos}
             ${!revealed ? `<section class="reveal-banner section">${iconSvg('clock')} <strong>Las fotos permanecen ocultas.</strong> Ni quien las hizo puede verlas antes de la hora de revelado.</section>` : ''}`);
+    }
+
+    function renderParticipantRow(participant, event, canExpel) {
+        const name = participant.name || 'Participante';
+        const participantId = Number(participant.userId);
+        const isHost = participantId === Number(event.hostId);
+        const role = isHost ? '<span class="host-badge">ANFITRIONA/ANFITRIÓN</span>' : '';
+        const expel = canExpel && !isHost
+            ? `<button class="button button-danger button-small" type="button" data-action="confirm-expel" data-user-id="${participantId}">Expulsar</button>` : '';
+        return `<div class="participant-row">${userAvatar(name, 'participant-avatar')}<div class="setting-copy"><strong>${escapeHtml(name)}</strong><span>${Number(participant.shotsTaken || 0)}/${Number(event.maxPhotos)} fotos</span></div>${role}${expel}</div>`;
     }
 
     function renderShotPreview(detail) {
@@ -950,7 +983,7 @@
         setView(`<div class="form-page-heading"><button class="icon-button" type="button" data-nav="event" aria-label="Volver">${iconSvg('chevron')}</button><span>Invitar al evento</span><span></span></div>
             <section class="invitation-page"><h1>${escapeHtml(event?.name || 'Invita a tu gente')}</h1><p>Comparte el código para que tus amigos se unan a la cámara.</p><div class="invitation-ticket"><div id="invite-qr" class="qr-wrap" aria-label="Código QR de invitación"></div><strong class="mono">${escapeHtml(invitation.code)}</strong><span>Código de invitación</span></div>
                 <div class="invitation-actions"><button class="button" type="button" data-action="copy-invite" data-code="${escapeHtml(invitation.code)}">Copiar código</button><button class="button button-secondary" type="button" data-action="copy-invite-link" data-link="${escapeHtml(link.href)}">Copiar enlace</button></div>
-                <div class="home-section-heading"><span class="eyebrow">PARTICIPANTES</span><span>${participants.length}</span></div><div class="participant-list">${participants.map(participant => `<div class="setting-row"><div class="setting-copy"><strong>${escapeHtml(participant.name || `Participante #${Number(participant.userId)}`)}</strong><span>${Number(participant.shotsTaken || 0)} / ${Number(event?.maxPhotos || 0)} fotos</span></div>${Number(participant.userId) === Number(event?.hostId) ? '<span class="host-badge">Anfitriona</span>' : `<button class="button button-danger button-small" type="button" data-action="confirm-expel" data-user-id="${Number(participant.userId)}">Expulsar</button>`}</div>`).join('')}</div></section>`);
+                <div class="home-section-heading"><span class="eyebrow">PARTICIPANTES</span><span>${participants.length}</span></div><div class="participant-list">${participants.map(participant => renderParticipantRow(participant, event, true)).join('')}</div></section>`);
         renderQr('invite-qr', link.href, link.href);
     }
 
@@ -1095,9 +1128,9 @@
                 const joined = await request('/events/join', { method: 'POST', body: { code } });
                 if (modal.open) modal.close();
                 state.inviteCode = '';
-                showToast('Ya formas parte del evento.', 'success');
-                await refreshEvents();
+                showToast(`¡Te has unido a ${joined.name || 'este evento'}!`, 'success');
                 navigate('event', joined.id);
+                await refreshEvents();
                 return;
             }
             if (formName === 'event-create' || formName === 'event-edit') {
@@ -1226,10 +1259,10 @@
         if (invitationCode) {
             try {
                 const joined = await request('/events/join', { method: 'POST', body: { code: invitationCode.toUpperCase() } });
-                showToast('Te uniste al evento desde la invitación.', 'success');
+                showToast(`¡Te has unido a ${joined.name || 'este evento'}!`, 'success');
                 cleanQuery();
-                await refreshEvents();
                 navigate('event', joined.id);
+                await refreshEvents();
                 return;
             } catch (error) {
                 cleanQuery();

@@ -211,3 +211,22 @@
 
 ### Correcciones de la arquitecta
 - La arquitecta reportó los fallos de estado, Cámara, actualización tras crear/unirse y vacíos durante su prueba en navegador; la fase 7 debe esperar autorización expresa.
+
+## Corrección de participantes y actividad — revisión de la arquitecta
+
+### Prompt recibido
+- La arquitecta detectó en el navegador que unirse no confirmaba el evento y que la lista mostraba participantes genéricos en lugar de nombres. Solicitó confirmación y navegación al evento, actividad reciente basada en `fecha_union`, aviso local de nuevas incorporaciones desde la última visita, nombres/iniciales y conteos `disparos_realizados/max_fotos`, además de conservar la expulsión del anfitrión.
+- Las notificaciones se limitan a la aplicación abierta; no se añadieron correo ni push. La solicitud pide una prueba del listado, ` .\mvnw.cmd -B test`, registro y commit, sin iniciar fase 7.
+
+### Decisiones y cambios
+- `ParticipantDto` añade únicamente el nombre visible; `EventService` lo obtiene de `User.name`. No se serializan email, hash, bio ni ruta de fotos. El contador continúa siendo el número de disparos consumidos y el acceso a imágenes conserva las reglas de revelado existentes.
+- Ambos flujos de unión muestran «¡Te has unido a <evento>!» y abren el evento inmediatamente. En el detalle y la invitación, cada participante muestra iniciales, nombre, `disparos_realizados/max_fotos` y la etiqueta inclusiva `Anfitriona/Anfitrión`; solo el anfitrión ve «Expulsar» para los demás.
+- El detalle ordena las incorporaciones por `joinedAt` y muestra actividad reciente con antigüedad aproximada. Un aviso al abrir compara la lista activa con una instantánea por usuario/evento en `localStorage`; la primera visita establece baseline, no se avisa al propio usuario y el fallback en memoria evita errores si el almacenamiento está bloqueado.
+
+### Verificación
+- Añadido test REST para nombres, contador, fecha UTC y ausencia de email, hashes y rutas; añadidas tres pruebas Node para baseline, incorporaciones únicas, aislamiento por usuario/evento y fallback sin almacenamiento.
+- `node --check` pasó para `app.js` y `participant-activity.js`; las tres pruebas Node pasaron. ` .\mvnw.cmd -B test` con JDK 24 y destino Java 21: **52 pruebas aprobadas, 0 fallos, 0 errores y 0 omitidas**.
+- Mockito mostró el aviso del entorno sobre auto-attach de Byte Buddy y el JAR local del agente, sin afectar a la ejecución. No se repitió la validación visual en navegador; la corrección parte de los fallos reportados por la arquitecta.
+
+### Correcciones de la arquitecta
+- La arquitecta reportó la falta de confirmación al unirse y los nombres genéricos al probar en navegador; la fase 7 sigue pendiente de autorización expresa.

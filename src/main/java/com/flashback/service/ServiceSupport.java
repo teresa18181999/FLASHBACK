@@ -108,8 +108,8 @@ final class ServiceSupport {
                 user.showNameOnPhotos(), user.appNotifications(), user.createdAt());
     }
 
-    static ParticipantDto toDto(Participant participant) {
-        return new ParticipantDto(participant.eventId(), participant.userId(), participant.status().name(),
+    static ParticipantDto toDto(Participant participant, String name) {
+        return new ParticipantDto(participant.eventId(), participant.userId(), name, participant.status().name(),
                 participant.shotsTaken(), participant.joinedAt());
     }
 

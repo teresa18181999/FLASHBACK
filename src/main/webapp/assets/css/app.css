@@ -717,8 +717,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .invitation-ticket > span { color: var(--muted); font: 8px 'Space Mono', monospace; text-transform: uppercase; }
 .invitation-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
 .participant-list { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
-.participant-list .setting-row { padding: 13px 16px; }
-.host-badge { color: var(--primary); font: 700 8px 'Space Mono', monospace; }
+.participant-row { min-width: 0; display: flex; align-items: center; gap: 11px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.participant-row:last-child { border-bottom: 0; }
+.participant-avatar { width: 35px; height: 35px; flex: 0 0 auto; border: 1px solid #ffffff20; background: #28251b; color: var(--primary); font-size: 11px; }
+.participant-row .setting-copy { min-width: 0; flex: 1; }
+.participant-row .setting-copy strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.participant-row .button { flex: 0 0 auto; }
+.host-badge { flex: 0 0 auto; padding: 5px 7px; border: 1px solid #ffd23f40; border-radius: 999px; background: #ffd23f12; color: var(--primary); font: 700 8px 'Space Mono', monospace; white-space: nowrap; }
+.activity-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 20px 0 8px; }
+.activity-heading h3 { margin: 0; font-size: 11px; }
+.activity-heading > span { color: var(--muted); font: 7px 'Space Mono', monospace; }
+.activity-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.activity-row { min-width: 0; display: flex; align-items: center; gap: 9px; padding: 8px 9px; border-radius: 9px; background: #111; color: var(--muted); font-size: 9px; line-height: 1.5; }
+.activity-avatar { width: 27px; height: 27px; flex: 0 0 auto; border: 1px solid #ffffff1a; background: #262626; color: var(--primary); font-size: 8px; }
+.activity-row > span:last-child { min-width: 0; }
+.activity-row strong { color: var(--text); }
+.activity-row small { color: var(--muted); font-size: inherit; }
+.join-notice { display: grid; gap: 5px; margin: 15px 0; padding: 12px 15px; border: 1px solid #2bb67355; border-radius: 11px; background: #2bb67312; color: #a4e7c1; font-size: 10px; line-height: 1.6; }
+.join-notice strong { color: #79e1ad; font-size: 9px; }
 .winner-polaroid { max-width: 310px; justify-self: center; }
 .winner-polaroid .polaroid-caption .icon-svg { width: 16px; height: 16px; color: var(--stamp); }
 

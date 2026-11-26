@@ -201,6 +201,43 @@ class ApiControllerTest {
     }
 
     @Test
+    void participantListReturnsNamesAndShotCountsWithoutSensitiveUserData() throws Exception {
+        Fixture fixture = new Fixture();
+        User host = new User(1, "Teresa Pedrero", "teresa@example.com", "private-hash", null,
+                UserRole.USUARIO, false, true, true, NOW.minusDays(2));
+        User participant = new User(2, "Ian García", "ian@example.com", "another-private-hash", null,
+                UserRole.USUARIO, false, true, true, NOW.minusDays(1));
+        when(fixture.users.findById(1L)).thenReturn(Optional.of(host));
+        when(fixture.users.findById(2L)).thenReturn(Optional.of(participant));
+        when(fixture.participants.findById(new ParticipantId(100, 1))).thenReturn(Optional.of(
+                new Participant(100, 1, ParticipantStatus.ACTIVO, 1, NOW.minusDays(2))));
+        when(fixture.participants.findByEventId(100)).thenReturn(java.util.List.of(
+                new Participant(100, 1, ParticipantStatus.ACTIVO, 1, NOW.minusDays(2)),
+                new Participant(100, 2, ParticipantStatus.ACTIVO, 3, NOW.minusMinutes(5))));
+        HttpServletRequest request = fixture.request("GET", "/events/100/participants", null);
+        when(request.getAttribute(AuthenticationFilter.CURRENT_USER_ATTRIBUTE))
+                .thenReturn(fixture.userDto(1, "USUARIO"));
+        HttpServletResponse response = fixture.response();
+
+        fixture.servlet.service(request, response);
+
+        String json = fixture.responseBody();
+        JsonNode body = ApiJson.mapper().readTree(json);
+        assertEquals(2, body.size());
+        assertEquals("Teresa Pedrero", body.get(0).get("name").textValue());
+        assertEquals(1, body.get(0).get("shotsTaken").intValue());
+        assertEquals(NOW.minusDays(2).toInstant(ZoneOffset.UTC),
+                Instant.parse(body.get(0).get("joinedAt").textValue()));
+        assertEquals("Ian García", body.get(1).get("name").textValue());
+        assertEquals(3, body.get(1).get("shotsTaken").intValue());
+        assertFalse(json.contains("\"email\""));
+        assertFalse(json.contains("teresa@example.com"));
+        assertFalse(json.contains("ian@example.com"));
+        assertFalse(json.contains("private-hash"));
+        assertFalse(json.contains("storagePath"));
+    }
+
+    @Test
     void loginRenewsAnExistingSessionBeforeStoringUserId() throws Exception {
         Fixture fixture = new Fixture();
         String passwordHash = org.mindrot.jbcrypt.BCrypt.hashpw("Password123", org.mindrot.jbcrypt.BCrypt.gensalt(4));
