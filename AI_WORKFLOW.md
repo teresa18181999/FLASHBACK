@@ -283,3 +283,15 @@
 ### Verificación
 - ` .\mvnw.cmd -B test` con JDK 24 y destino Java 21: **63 pruebas aprobadas**, sin fallos, errores ni omisiones. Se mantienen los avisos conocidos de Java y Mockito.
 - Las suites JavaScript finalizaron con **37 pruebas aprobadas**; la compilación del IDE fue correcta. No se verificó visualmente en navegador real ni se inició la fase 8.
+
+## Correcciones de administración y UTF-8 — revisión de la arquitecta
+
+### Prompt y cambios
+- La arquitecta detectó personalmente en el navegador los fallos de navegación del panel, iconos, identificación del denunciante, tildes y etiqueta del anfitrión; solicitó corregirlos sin iniciar la fase 8.
+- Las tarjetas, enlaces y eventos recientes abren sus destinos administrativos con historial; se añadieron filtro de eventos en curso, detalle de evento, iconos y contador de reportes. Los reportes muestran el nombre del denunciante y los participantes la etiqueta «ANFITRIÓN».
+- El SQL inicial configura `utf8mb4`; el pool JDBC y la respuesta HTML especifican UTF-8, y JSON ya lo hacía. Las pruebas cubren la persistencia y lectura de caracteres acentuados y ñ.
+- La inicialización no repara datos ya corruptos en volúmenes existentes. `docker compose down -v` no es imprescindible y elimina también fotos: antes debe hacerse copia de seguridad; alternativamente se pueden corregir o migrar los datos existentes.
+
+### Verificación
+- ` .\mvnw.cmd -B test` con JDK 24: 66 pruebas aprobadas, ninguna fallida y una prueba de integración MySQL omitida sin configuración externa. La prueba MySQL se ejecutó por separado contra MySQL 8.4 y pasó; también se comprobó el charset HTML en Tomcat.
+- Las suites JavaScript aprobaron 40 pruebas y la compilación del IDE fue correcta. No se repitió la revisión visual en navegador; no se inició la fase 8.

@@ -50,6 +50,68 @@ function browser(url = 'https://example.test/flashback/', authenticated = true, 
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
+test('inicio enlaza tarjetas, anfitrión y filtro activo con historial', async () => {
+    const active = { id: 42, name: 'Fiesta', hostId: 1, inProgress: true, maxPhotos: 10 };
+    const response = payload => ({ ok: true, json: async () => payload });
+    const b = browser(undefined, true, false, url => url.includes('/events?state=') ? response([active]) : null);
+    await b.app.initialize();
+    await settle();
+    assert.match(b.view.innerHTML, /href="\/flashback\/\?event=42"/);
+    assert.match(b.view.innerHTML, /ANFITRIÓN/);
+    assert.match(b.view.innerHTML, /data-nav="events" data-filter="active"/);
+    b.listeners['root:click']({ target: { closest: selector => selector === '[data-nav]' ? { dataset: { nav: 'events', filter: 'active' }, getAttribute: () => null } : null } });
+    await settle();
+    assert.equal(b.app.state.eventFilter, 'active');
+    assert.ok(b.calls.some(call => call.url.endsWith('/events?state=active')));
+    b.window.history.back();
+    b.window.history.forward();
+    assert.equal(b.app.state.eventFilter, 'active');
+});
+
+test('detalle administrativo navega con historial y muestra denunciante escapado', async () => {
+    const response = payload => ({ ok: true, json: async () => payload });
+    const b = browser(undefined, false, false, url => {
+        if (url.endsWith('/admin/stats')) return response({ pendingReports: 2 });
+        if (url.endsWith('/admin/events')) return response([{ id: 42, name: '<Fiesta>', hostName: '<Ana>', participantCount: 3 }]);
+        if (url.includes('/admin/reports')) return response([{ id: 1, photoId: 3, userId: 9, reporterName: '<Denunciante>', status: 'PENDIENTE' }]);
+        return null;
+    });
+    await b.app.initialize();
+    b.app.state.user = { id: 1, role: 'ADMIN' };
+    b.app.navigate('admin');
+    await settle();
+    assert.equal(b.app.state.pendingReports, 2);
+    assert.match(b.view.innerHTML, /Reportado por &lt;Denunciante&gt;/);
+    assert.match(b.view.innerHTML, /data-admin-event-id="42"/);
+    const link = { dataset: { adminEventId: '42' } };
+    const click = options => b.listeners['root:click']({ target: { closest: selector => selector === '[data-admin-event-id]' ? link : null }, button: 0, preventDefault() {}, ...options });
+    click({ ctrlKey: true });
+    assert.equal(b.app.state.view, 'admin');
+    click({});
+    await settle();
+    assert.equal(b.window.location.search, '?view=admin-event&event=42');
+    assert.match(b.view.innerHTML, /&lt;Fiesta&gt;/);
+    assert.match(b.view.innerHTML, /Anfitrión: &lt;Ana&gt;/);
+    b.window.history.back();
+    assert.equal(b.app.state.view, 'admin');
+    b.window.history.forward();
+    assert.equal(b.app.state.view, 'admin-event');
+    await settle();
+});
+
+test('enlace administrativo directo abre detalle con sesión de administrador', async () => {
+    const response = payload => ({ ok: true, json: async () => payload });
+    const b = browser('https://example.test/flashback/?view=admin-event&event=42', true, false, url => {
+        if (url.endsWith('/auth/session')) return response({ authenticated: true, user: { id: 1, role: 'ADMIN' } });
+        if (url.endsWith('/admin/events')) return response([{ id: 42, name: 'Fiesta' }]);
+        return null;
+    });
+    await b.app.initialize();
+    await settle();
+    assert.equal(b.app.state.view, 'admin-event');
+    assert.match(b.view.innerHTML, /Fiesta/);
+});
+
 test('panel muestra estadísticas y eventos recientes ordenados con sus datos', async () => {
     const response = payload => ({ ok: true, json: async () => payload });
     const events = Array.from({ length: 6 }, (_, i) => ({ id: i + 1, name: `Evento ${i + 1}`, startsAt: `2025-01-0${i + 1}T12:00:00Z`, typeName: '<Fiesta>', hostName: '<Ana>', participantCount: 3, inProgress: true }));

@@ -125,9 +125,10 @@ public final class AdminService {
                 Photo photo = daos.photos().findById(report.photoId()).orElseThrow();
                 Event event = ServiceSupport.requireEvent(daos, photo.eventId());
                 User author = ServiceSupport.requireUser(daos, photo.userId());
+                User reporter = ServiceSupport.requireUser(daos, report.userId());
                 return new AdminReportDto(report.id(), report.photoId(), report.userId(), report.reason(),
                         report.status().name(), report.createdAt(), author.id(), author.name(), event.name(),
-                        !now.isBefore(event.revealsAt()), photo.withdrawn());
+                        !now.isBefore(event.revealsAt()), photo.withdrawn(), reporter.name());
             }).toList();
         });
     }

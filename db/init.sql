@@ -1,6 +1,8 @@
 -- El esquema seleccionado para esta conexión debe corresponder a DB_NAME.
 -- Todas las fechas DATETIME se guardan y se interpretan como UTC.
 
+SET NAMES utf8mb4;
+
 CREATE TABLE usuarios (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     nombre VARCHAR(80) NOT NULL,

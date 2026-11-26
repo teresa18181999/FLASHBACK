@@ -89,6 +89,12 @@ class JdbcDaoIntegrationTest {
     }
 
     @Test
+    void userNameRoundTripsUnicodeThroughDatabase() {
+        User user = userDao.create(createUser("lucia@example.test", "Lucía Núñez 📷"));
+        assertEquals("Lucía Núñez 📷", userDao.findById(user.id()).orElseThrow().name());
+    }
+
+    @Test
     void userDaoSupportsCompleteCrudAndRejectsDuplicateAndMissingUsers() {
         User user = userDao.create(createUser("teresa@example.test", "Teresa"));
         assertTrue(user.id() > 0);

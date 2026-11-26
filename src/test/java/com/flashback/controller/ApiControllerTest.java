@@ -112,6 +112,8 @@ class ApiControllerTest {
         Fixture fixture = new Fixture();
         when(fixture.users.findById(1L)).thenReturn(Optional.of(fixture.user(1, UserRole.ADMIN, false)));
         when(fixture.users.findById(2L)).thenReturn(Optional.of(fixture.user(2, UserRole.USUARIO, false)));
+        when(fixture.users.findById(3L)).thenReturn(Optional.of(new User(3, "Denunciante", "reporter@example.com",
+                "unused", null, UserRole.USUARIO, false, true, true, NOW)));
         when(fixture.reports.findAll()).thenReturn(List.of(
                 new Report(10, 501, 3, "motivo", ReportStatus.PENDIENTE, NOW),
                 new Report(11, 502, 3, "motivo", ReportStatus.RESUELTO, NOW)));
@@ -125,6 +127,7 @@ class ApiControllerTest {
         fixture.servlet.service(request, response);
         JsonNode reports = ApiJson.mapper().readTree(fixture.responseBody());
         assertEquals(3, reports.get(0).get("userId").asInt());
+        assertEquals("Denunciante", reports.get(0).get("reporterName").asText());
         assertEquals(2, reports.get(0).get("authorId").asInt());
         assertEquals("Test", reports.get(0).get("authorName").asText());
         assertEquals("Oculto", reports.get(0).get("eventName").asText());
@@ -132,9 +135,21 @@ class ApiControllerTest {
         assertFalse(reports.get(0).get("photoWithdrawn").asBoolean());
         assertEquals(true, reports.get(1).get("photoRevealed").asBoolean());
         assertEquals(true, reports.get(1).get("photoWithdrawn").asBoolean());
-        assertEquals(11, reports.get(0).size());
+        assertEquals(12, reports.get(0).size());
         assertFalse(fixture.responseBody().contains("private/"));
         verify(fixture.storage, never()).read(any());
+
+        when(fixture.reports.findByStatus(ReportStatus.RESUELTO)).thenReturn(List.of(
+                new Report(11, 502, 3, "motivo", ReportStatus.RESUELTO, NOW)));
+        request = fixture.request("GET", "/admin/reports", null);
+        when(request.getParameter("state")).thenReturn("RESUELTO");
+        when(request.getAttribute(AuthenticationFilter.CURRENT_USER_ATTRIBUTE)).thenReturn(fixture.userDto(1, "ADMIN"));
+        response = fixture.response();
+        fixture.servlet.service(request, response);
+        reports = ApiJson.mapper().readTree(fixture.responseBody());
+        assertEquals(1, reports.size());
+        assertEquals("Denunciante", reports.get(0).get("reporterName").asText());
+        assertEquals("Test", reports.get(0).get("authorName").asText());
     }
 
     @Test

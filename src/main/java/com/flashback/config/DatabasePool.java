@@ -18,6 +18,9 @@ public final class DatabasePool implements AutoCloseable {
         dataSourceProperties.setProperty("serverName", appConfig.getDbHost());
         dataSourceProperties.setProperty("port", Integer.toString(appConfig.getDbPort()));
         dataSourceProperties.setProperty("databaseName", appConfig.getDbName());
+        dataSourceProperties.setProperty("characterEncoding", "UTF-8");
+        dataSourceProperties.setProperty("characterSetResults", "UTF-8");
+        dataSourceProperties.setProperty("connectionCollation", "utf8mb4_0900_ai_ci");
 
         HikariConfig hikariConfig = new HikariConfig();
         hikariConfig.setPoolName("FlashbackPool");

@@ -41,7 +41,7 @@
         permissionCamera: true,
         permissionNotifications: false,
         winningPhotos: [],
-        adminFilter: 'all', adminReportFilter: 'PENDIENTE', adminSearch: '', adminPage: 0
+        adminFilter: 'all', adminReportFilter: 'PENDIENTE', adminSearch: '', adminPage: 0, pendingReports: null
     };
 
     class ApiError extends Error {
@@ -113,6 +113,7 @@
             camera: '<path d="M4 8h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="14" r="3.5"/>',
             winners: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
             profile: '<circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2H5Z"/>',
+            reports: '<path d="M5 21V4m0 1c5-3 9 3 14 0v10c-5 3-9-3-14 0"/>',
             create: '<path d="M12 5v14M5 12h14"/>',
             join: '<rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="3" y="15" width="6" height="6" rx="1"/><path d="M15 15h2v2h-2zm4 0h2v6h-2m-4-2h4"/>',
             logout: '<path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/>',
@@ -195,16 +196,17 @@
         const profileViews = ['profile', 'profile-edit', 'account-privacy', 'change-password'];
         const active = state.view === view
             || (view === 'events' && (state.view === 'event' || state.view === 'invite'))
+            || (view === 'admin-events' && state.view === 'admin-event')
             || (view === 'camera' && state.view === 'camera')
             || (view === 'profile' && profileViews.includes(state.view));
-        return `<button type="button" class="nav-item ${active ? 'active' : ''}" data-nav="${view}" aria-current="${active ? 'page' : 'false'}"><span class="nav-icon">${iconSvg(icon)}</span><span class="nav-label">${label}</span></button>`;
+        return `<button type="button" class="nav-item ${active ? 'active' : ''}" data-nav="${view}" aria-current="${active ? 'page' : 'false'}"><span class="nav-icon">${iconSvg(icon)}</span><span class="nav-label">${label}</span>${view === 'admin-reports' ? `<span class="report-count" ${state.pendingReports > 0 ? '' : 'hidden'} aria-label="${Number(state.pendingReports) || 0} reportes pendientes">${Number(state.pendingReports) || 0}</span>` : ''}</button>`;
     }
 
     function renderShell() {
         const name = state.user?.name || 'Flashback';
         const email = state.user?.email || '';
         if (state.user?.role === 'ADMIN') {
-            const links = `${navItem('admin', 'home', 'Panel')}${navItem('admin-users', 'profile', 'Usuarios')}${navItem('admin-events', 'events', 'Eventos')}${navItem('admin-reports', 'events', 'Reportes')}`;
+            const links = `${navItem('admin', 'home', 'Panel')}${navItem('admin-users', 'profile', 'Usuarios')}${navItem('admin-events', 'events', 'Eventos')}${navItem('admin-reports', 'reports', 'Reportes')}`;
             root.innerHTML = `<div class="app-shell admin-shell"><aside class="sidebar" aria-label="Administración"><div class="sidebar-brand"><div class="brand-lockup">${brandMark()}<span class="brand-word">flashback</span><span class="admin-badge">ADMIN</span></div></div><nav class="sidebar-nav">${links}</nav><div class="sidebar-bottom"><div class="sidebar-user">${userAvatar(name)}<div class="sidebar-user-copy"><strong>${escapeHtml(name)}</strong><span>${escapeHtml(email)}</span></div><button class="icon-button" type="button" data-action="logout" aria-label="Cerrar sesión">${iconSvg('logout')}</button></div></div></aside><main class="app-main"><section id="view-content" class="view-content" aria-live="polite"></section></main><nav class="mobile-nav" aria-label="Administración">${links}</nav></div>`;
             return;
         }
@@ -240,6 +242,7 @@
         clearInterval(state.countdownTimer);
         state.countdownTimer = null;
         state.user = null;
+        state.pendingReports = null;
         const register = mode === 'register';
         root.innerHTML = `
             <main class="auth-screen">
@@ -386,7 +389,7 @@
         const countdownTarget = inProgress ? event.revealsAt : event.startsAt;
         return `<a class="event-card ${revealed ? 'event-card-revealed' : inProgress ? 'event-card-active' : 'event-card-upcoming'}" href="${escapeHtml(`${APP_BASE}?event=${Number(event.id)}`)}" data-event-id="${Number(event.id)}" aria-label="Abrir evento ${escapeHtml(event.name)}">
             ${revealed ? `<span class="event-mini-polaroid"><span class="event-mini-photo ${eventTypeClass(event)}"><span class="date-stamp">${escapeHtml(stamp)}</span></span></span>` : `<span class="event-card-cover ${eventTypeClass(event)}"><span class="event-type-chip">${inProgress ? 'EN CURSO' : 'PRÓXIMAMENTE'}</span><span class="cover-people" aria-hidden="true"><i></i><i></i><i></i></span></span>`}
-            <span class="event-card-body"><span class="event-card-heading"><span><span class="event-type-label">${escapeHtml(eventTypeName(event))}</span><strong>${escapeHtml(event.name)}</strong></span>${revealed ? '<span class="revealed-label">REVELADO</span>' : iconSvg('chevron')}</span>
+            <span class="event-card-body"><span class="event-card-heading"><span><span class="event-type-label">${escapeHtml(eventTypeName(event))}${Number(event.hostId) === Number(state.user?.id) ? ' · ANFITRIÓN' : ''}</span><strong>${escapeHtml(event.name)}</strong></span>${revealed ? '<span class="revealed-label">REVELADO</span>' : iconSvg('chevron')}</span>
                 <span class="event-meta"><span>${escapeHtml(dateTimeLabel(event.startsAt, { year: undefined, hour: undefined, minute: undefined }))}</span><span>${Number(event.maxPhotos)} fotos por persona${participantCount ? ` · ${participantCount} participantes` : ''}</span></span>
                 ${revealed ? '' : `<span class="event-countdown"><span>${iconSvg('clock')} ${inProgress ? 'Se revela en' : 'Empieza en'}</span><strong>${escapeHtml(durationUntil(countdownTarget))}</strong></span>`}
             </span>
@@ -411,12 +414,12 @@
 
     function adminReports(reports) {
         if (!reports.length) return '<p class="muted">No hay reportes en esta sección.</p>';
-        return reports.map(report => `<article class="admin-row">${report.photoRevealed === true && report.photoWithdrawn === false ? `<img class="admin-report-photo" src="${API}/photos/${Number(report.photoId)}/content" alt="Foto reportada #${Number(report.photoId)}" loading="lazy">` : '<span class="admin-report-photo admin-photo-placeholder">Sin imagen</span>'}<div><strong>Foto #${Number(report.photoId)}</strong><p>${escapeHtml(report.reason)}</p><p>Autor: ${escapeHtml(report.authorName || 'Desconocido')} · Evento: ${escapeHtml(report.eventName || 'Desconocido')}</p><small>${escapeHtml(report.status)} · ${escapeHtml(relativeTime(report.createdAt))} · Reportado por usuario #${Number(report.userId)}</small></div>${report.status === 'PENDIENTE' ? `<div class="admin-actions">${adminButton('Eliminar foto', 'delete-photo', report.photoId)}${Number.isSafeInteger(Number(report.authorId)) && Number(report.authorId) > 0 && Number(report.authorId) !== Number(state.user.id) ? adminButton('Bloquear autor', 'block', report.authorId) : ''}${adminButton('Ignorar', 'ignore-report', report.id)}</div>` : ''}</article>`).join('');
+        return reports.map(report => `<article class="admin-row">${report.photoRevealed === true && report.photoWithdrawn === false ? `<img class="admin-report-photo" src="${API}/photos/${Number(report.photoId)}/content" alt="Foto reportada #${Number(report.photoId)}" loading="lazy">` : '<span class="admin-report-photo admin-photo-placeholder">Sin imagen</span>'}<div><strong>Foto #${Number(report.photoId)}</strong><p>${escapeHtml(report.reason)}</p><p>Autor: ${escapeHtml(report.authorName || 'Desconocido')} · Evento: ${escapeHtml(report.eventName || 'Desconocido')}</p><small>${escapeHtml(report.status)} · ${escapeHtml(relativeTime(report.createdAt))} · Reportado por ${escapeHtml(report.reporterName || `usuario #${Number(report.userId)}`)}</small></div>${report.status === 'PENDIENTE' ? `<div class="admin-actions">${adminButton('Eliminar foto', 'delete-photo', report.photoId)}${Number.isSafeInteger(Number(report.authorId)) && Number(report.authorId) > 0 && Number(report.authorId) !== Number(state.user.id) ? adminButton('Bloquear autor', 'block', report.authorId) : ''}${adminButton('Ignorar', 'ignore-report', report.id)}</div>` : ''}</article>`).join('');
     }
 
     function adminEvents(events) {
         if (!events.length) return '<p class="muted">No hay eventos.</p>';
-        return events.map(event => `<article class="admin-row"><div><strong>${escapeHtml(event.name)}</strong><p>${escapeHtml(event.typeName || 'Sin tipo')} · Anfitrión: ${escapeHtml(event.hostName || 'Desconocido')} · ${Number(event.participantCount) || 0} participantes · ${escapeHtml(dateTimeLabel(event.startsAt))}</p></div><span class="admin-badge">${event.revealed ? 'REVELADO' : event.inProgress ? 'EN CURSO' : 'PRÓXIMO'}</span></article>`).join('');
+        return events.map(event => `<a class="admin-row admin-event-link" href="${escapeHtml(`${APP_BASE}?view=admin-event&event=${Number(event.id)}`)}" data-admin-event-id="${Number(event.id)}"><div><strong>${escapeHtml(event.name)}</strong><p>${escapeHtml(event.typeName || 'Sin tipo')} · Anfitrión: ${escapeHtml(event.hostName || 'Desconocido')} · ${Number(event.participantCount) || 0} participantes · ${escapeHtml(dateTimeLabel(event.startsAt))}</p></div><span class="admin-badge">${event.revealed ? 'REVELADO' : event.inProgress ? 'EN CURSO' : 'PRÓXIMO'}</span></a>`).join('');
     }
 
     async function loadAdmin() {
@@ -424,13 +427,29 @@
         const current = currentLoad('admin');
         const view = state.view;
         showLoading('Cargando administración…');
+        const statsRequest = request('/admin/stats').then(stats => {
+            if (!current()) return stats;
+            state.pendingReports = Math.max(0, Number(stats.pendingReports) || 0);
+            root.querySelectorAll?.('.report-count').forEach(badge => {
+                badge.textContent = state.pendingReports;
+                badge.hidden = state.pendingReports === 0;
+                badge.setAttribute('aria-label', `${state.pendingReports} reportes pendientes`);
+            });
+            return stats;
+        });
+        if (view !== 'admin') statsRequest.catch(() => {});
         try {
             let markup = '';
             if (view === 'admin') {
-                const [stats, events, reports] = await Promise.all([request('/admin/stats'), request('/admin/events'), request('/admin/reports?state=PENDIENTE')]);
+                const [stats, events, reports] = await Promise.all([statsRequest, request('/admin/events'), request('/admin/reports?state=PENDIENTE')]);
                 if (!current()) return;
                 const recentEvents = [...events].sort((a, b) => (apiDate(b.startsAt)?.getTime() || 0) - (apiDate(a.startsAt)?.getTime() || 0));
                 markup = `<span class="eyebrow">ADMINISTRACIÓN</span><h1>Panel de control</h1><div class="admin-stats">${[['Usuarios', stats.users], ['Eventos', stats.events], ['Eventos activos', stats.activeEvents], ['Fotos', stats.photos], ['Reportes pendientes', stats.pendingReports]].map(([label, count]) => `<div class="admin-card"><span class="eyebrow">${label}</span><strong>${Number(count) || 0}</strong></div>`).join('')}</div><div class="admin-dashboard"><section class="admin-card"><div class="admin-heading"><h2>Eventos recientes</h2><button class="text-button" data-nav="admin-events">Ver todos</button></div>${adminEvents(recentEvents.slice(0, 5))}</section><section class="admin-card"><div class="admin-heading"><h2>Reportes pendientes</h2><button class="text-button" data-nav="admin-reports">Ver todos</button></div>${adminReports(reports.slice(0, 3))}</section></div>`;
+            } else if (view === 'admin-event') {
+                const events = await request('/admin/events');
+                if (!current()) return;
+                const event = events.find(item => Number(item.id) === state.eventId);
+                markup = event ? `<button class="back-link" type="button" data-nav="admin-events" aria-label="Volver">← Volver</button><span class="eyebrow">EVENTO</span><h1>${escapeHtml(event.name)}</h1><section class="admin-card"><p>Tipo: ${escapeHtml(event.typeName || 'Sin tipo')}</p><p>Anfitrión: ${escapeHtml(event.hostName || 'Desconocido')}</p><p>Participantes: ${Number(event.participantCount) || 0}</p><p>Inicio: ${escapeHtml(dateTimeLabel(event.startsAt))}</p><p>Revelado: ${escapeHtml(dateTimeLabel(event.revealsAt))}</p><p>Fotos por persona: ${Number(event.maxPhotos) || 0}</p><span class="admin-badge">${event.revealed ? 'REVELADO' : event.inProgress ? 'EN CURSO' : 'PRÓXIMO'}</span></section>` : '<h1>Evento no encontrado</h1><button class="text-button" data-nav="admin-events">Ver todos los eventos</button>';
             } else if (view === 'admin-events') {
                 const events = await request('/admin/events');
                 if (!current()) return;
@@ -492,9 +511,9 @@
             </section>
             ${empty ? `<section class="home-empty-state"><div class="empty-polaroids" aria-hidden="true"><span>+</span><span>+</span></div><h2>Tu carrete está vacío</h2><p>Crea tu primer evento o únete al de un amigo con su código.</p><button class="button button-block" type="button" data-action="open-create">Crear mi primer evento</button><button class="text-button" type="button" data-action="open-join">Tengo un código</button></section>
                 <section class="how-it-works"><span class="eyebrow">CÓMO FUNCIONA</span><ol><li><b>1</b><span><strong>Crea un evento</strong><small>Viaje, fiesta, boda… tú eliges.</small></span></li><li><b>2</b><span><strong>Comparte el código</strong><small>Tus amigos se unen al carrete.</small></span></li><li><b>3</b><span><strong>Espera el revelado</strong><small>Las fotos aparecen todas a la vez.</small></span></li></ol></section>` : `<section class="home-events">
-                ${active.length ? `<div class="home-section-heading"><span class="eyebrow">ACTIVOS · ${active.length}</span><button class="text-button" type="button" data-nav="events">Ver todos ${iconSvg('arrow')}</button></div><div class="events-list">${active.slice(0, 3).map(eventCard).join('')}</div>` : ''}
+                ${active.length ? `<div class="home-section-heading"><span class="eyebrow">ACTIVOS · ${active.length}</span><button class="text-button" type="button" data-nav="events" data-filter="active">Ver todos ${iconSvg('arrow')}</button></div><div class="events-list">${active.slice(0, 3).map(eventCard).join('')}</div>` : ''}
                 ${upcoming.length ? `<div class="home-section-heading upcoming-heading"><span class="eyebrow">PRÓXIMAMENTE · ${upcoming.length}</span><button class="text-button" type="button" data-nav="events">Ver todos ${iconSvg('arrow')}</button></div><div class="events-list upcoming-list">${upcoming.slice(0, 3).map(eventCard).join('')}</div>` : ''}
-                ${revealed.length ? `<div class="home-section-heading revealed-heading"><span class="eyebrow">REVELADOS · ${revealed.length}</span><button class="text-button" type="button" data-nav="events">Ver todos ${iconSvg('arrow')}</button></div><div class="events-list revealed-list">${revealed.slice(0, 3).map(eventCard).join('')}</div>` : ''}
+                ${revealed.length ? `<div class="home-section-heading revealed-heading"><span class="eyebrow">REVELADOS · ${revealed.length}</span><button class="text-button" type="button" data-nav="events" data-filter="revealed">Ver todos ${iconSvg('arrow')}</button></div><div class="events-list revealed-list">${revealed.slice(0, 3).map(eventCard).join('')}</div>` : ''}
             </section>`}`);
     }
 
@@ -1384,8 +1403,14 @@
         if (state.user?.role === 'ADMIN') {
             const route = window.history.state?.flashback?.view;
             const query = new URLSearchParams(window.location.search).get('view');
-            const allowed = ['admin', 'admin-users', 'admin-events', 'admin-reports'];
-            navigate(restoreRoute && route === query && allowed.includes(route) ? route : 'admin', null, 'replace');
+            const allowed = ['admin', 'admin-users', 'admin-events', 'admin-reports', 'admin-event'];
+            const id = Number(new URLSearchParams(window.location.search).get('event'));
+            const validDetail = route !== 'admin-event' || (Number.isSafeInteger(id) && id > 0 && id === window.history.state?.flashback?.eventId);
+            if (restoreRoute && query === 'admin-event' && Number.isSafeInteger(id) && id > 0 && (!route || (route === query && validDetail))) {
+                navigate('admin-event', id, 'replace');
+                return;
+            }
+            navigate(restoreRoute && route === query && allowed.includes(route) && validDetail ? route : 'admin', route === 'admin-event' && validDetail ? id : null, 'replace');
             return;
         }
         const progress = onboardingProgress();
@@ -1431,6 +1456,7 @@
         }
         const view = params.get('view');
         if (eventValue === null && route?.view === view && ['events', 'camera', 'profile', 'profile-edit', 'account-privacy', 'change-password', 'winners', 'join'].includes(view)) {
+            state.eventFilter = ['all', 'active', 'revealed'].includes(route.eventFilter) ? route.eventFilter : 'all';
             navigate(view, null, 'replace');
             return;
         }
@@ -1453,7 +1479,7 @@
     }
 
     function navigate(view, eventId = null, historyMode = 'push') {
-        const adminViews = ['admin', 'admin-users', 'admin-events', 'admin-reports'];
+        const adminViews = ['admin', 'admin-users', 'admin-events', 'admin-reports', 'admin-event'];
         if (state.user?.role === 'ADMIN' && !adminViews.includes(view)) { view = 'admin'; historyMode = 'replace'; }
         if (state.user?.role !== 'ADMIN' && adminViews.includes(view)) { view = 'home'; historyMode = 'replace'; }
         navigationVersion++;
@@ -1469,9 +1495,12 @@
             url.searchParams.delete('invite');
             url.searchParams.delete('view');
             if (view === 'event' && state.eventId) url.searchParams.set('event', state.eventId);
-            else if (['events', 'camera', 'profile', 'profile-edit', 'account-privacy', 'change-password', 'winners', 'join', ...adminViews].includes(view)) url.searchParams.set('view', view);
+            else if (['events', 'camera', 'profile', 'profile-edit', 'account-privacy', 'change-password', 'winners', 'join', ...adminViews].includes(view)) {
+                url.searchParams.set('view', view);
+                if (view === 'admin-event' && state.eventId) url.searchParams.set('event', state.eventId);
+            }
             const previousDepth = window.history.state?.flashback?.depth || 0;
-            const entry = { flashback: { view, eventId: state.eventId, depth: previousDepth + (historyMode === 'push' ? 1 : 0) } };
+            const entry = { flashback: { view, eventId: state.eventId, eventFilter: state.eventFilter, depth: previousDepth + (historyMode === 'push' ? 1 : 0) } };
             const method = historyMode === 'replace' ? 'replaceState' : 'pushState';
             window.history[method](entry, '', `${url.pathname}${url.search}${url.hash}`);
         }
@@ -1628,6 +1657,7 @@
         window.addEventListener('popstate', event => {
             if (!state.user) return;
             const route = event.state?.flashback;
+            state.eventFilter = ['all', 'active', 'revealed'].includes(route?.eventFilter) ? route.eventFilter : 'all';
             if (route?.view === 'invite' && route.eventId) {
                 navigate('event', route.eventId, 'none');
                 openInviteModal('none');
@@ -1660,13 +1690,23 @@
             if (nav) {
                 if (nav.getAttribute('aria-label') === 'Volver' || nav.classList?.contains('back-link')) {
                     goBack();
-                } else navigate(nav.dataset.nav);
+                } else {
+                    if (nav.dataset.nav === 'events') state.eventFilter = nav.dataset.filter || 'all';
+                    if (nav.dataset.nav === 'admin-reports') state.adminReportFilter = 'PENDIENTE';
+                    navigate(nav.dataset.nav);
+                }
                 return;
             }
             const filter = event.target.closest('[data-event-filter]');
-            if (filter) { state.eventFilter = filter.dataset.eventFilter; loadEventsPage(); return; }
+            if (filter) { state.eventFilter = filter.dataset.eventFilter; navigate('events'); return; }
             const action = event.target.closest('[data-action]');
             if (action) { handleAction(action.dataset.action, action); return; }
+            const adminEvent = event.target.closest('[data-admin-event-id]');
+            if (adminEvent && !event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+                event.preventDefault();
+                navigate('admin-event', adminEvent.dataset.adminEventId);
+                return;
+            }
             const eventCardElement = event.target.closest('[data-event-id]');
             if (eventCardElement && !event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
                 event.preventDefault();
