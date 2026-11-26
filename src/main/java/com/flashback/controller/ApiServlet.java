@@ -24,7 +24,6 @@ import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Clock;
@@ -137,6 +136,20 @@ public final class ApiServlet extends HttpServlet {
 
     private boolean handleAccount(String method, String path, HttpServletRequest request,
                                   HttpServletResponse response, UserDto user, long userId) throws IOException {
+        if ("POST".equals(method) && "/me/avatar".equals(path)) {
+            ApiJson.write(response, 200, services.photoService().uploadAvatar(userId, readImage(request, 2 * 1024 * 1024)));
+            return true;
+        }
+        String[] parts = segments(path);
+        if ("GET".equals(method) && parts.length == 3 && "users".equals(parts[0]) && "avatar".equals(parts[2])) {
+            PhotoContentDto content = services.photoService().getAvatar(userId, pathId(parts[1]));
+            response.setStatus(HttpServletResponse.SC_OK);
+            response.setContentType(content.contentType());
+            response.setHeader("Cache-Control", "private, no-store");
+            response.setHeader("X-Content-Type-Options", "nosniff");
+            response.getOutputStream().write(content.bytes());
+            return true;
+        }
         if ("GET".equals(method) && "/me".equals(path)) {
             ApiJson.write(response, 200, services.authService().getCurrentUser(userId));
             return true;
@@ -428,14 +441,17 @@ public final class ApiServlet extends HttpServlet {
     }
 
     private byte[] readImage(HttpServletRequest request) throws IOException {
+        return readImage(request, MAX_IMAGE_BYTES);
+    }
+
+    private byte[] readImage(HttpServletRequest request, int maxBytes) throws IOException {
         try {
             Part part = request.getPart("image");
-            if (part == null || part.getSize() < 1 || part.getSize() > MAX_IMAGE_BYTES) {
-                throw invalidInput("Debes enviar una imagen de hasta 10 MB en el campo image.");
+            if (part == null || part.getSize() < 1 || part.getSize() > maxBytes) {
+                throw invalidInput("Debes enviar una imagen dentro del límite permitido en el campo image.");
             }
-            try (InputStream input = part.getInputStream(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-                input.transferTo(output);
-                byte[] image = output.toByteArray();
+            try (InputStream input = part.getInputStream()) {
+                byte[] image = input.readNBytes(maxBytes + 1);
                 if (image.length != part.getSize() || !hasSupportedImageSignature(image)) {
                     throw invalidInput("El contenido no es una imagen JPEG o PNG válida.");
                 }

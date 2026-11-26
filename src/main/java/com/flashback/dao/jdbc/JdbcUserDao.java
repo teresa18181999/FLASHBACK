@@ -22,7 +22,7 @@ public final class JdbcUserDao extends AbstractJdbcDao implements UserDao {
     public Optional<User> findById(Long id) {
         return queryOne("""
                         SELECT id, nombre, email, password_hash, bio, rol, bloqueado, mostrar_nombre_fotos,
-                            avisos_app, fecha_alta
+                            avisos_app, fecha_alta, avatar_ruta
                         FROM usuarios
                         WHERE id = ?
                         """,
@@ -33,7 +33,7 @@ public final class JdbcUserDao extends AbstractJdbcDao implements UserDao {
     public Optional<User> findByEmail(String email) {
         return queryOne("""
                         SELECT id, nombre, email, password_hash, bio, rol, bloqueado, mostrar_nombre_fotos,
-                            avisos_app, fecha_alta
+                            avisos_app, fecha_alta, avatar_ruta
                         FROM usuarios
                         WHERE email = ?
                         """,
@@ -44,7 +44,7 @@ public final class JdbcUserDao extends AbstractJdbcDao implements UserDao {
     public List<User> findAll() {
         return query("""
                         SELECT id, nombre, email, password_hash, bio, rol, bloqueado, mostrar_nombre_fotos,
-                            avisos_app, fecha_alta
+                            avisos_app, fecha_alta, avatar_ruta
                         FROM usuarios
                         ORDER BY id
                         """,
@@ -103,6 +103,24 @@ public final class JdbcUserDao extends AbstractJdbcDao implements UserDao {
         return executeUpdate("DELETE FROM usuarios WHERE id = ?", statement -> statement.setLong(1, id)) > 0;
     }
 
+    @Override
+    public Optional<User> findByIdForUpdate(long id) {
+        return queryOne("""
+                        SELECT id, nombre, email, password_hash, bio, rol, bloqueado, mostrar_nombre_fotos,
+                            avisos_app, fecha_alta, avatar_ruta FROM usuarios WHERE id = ? FOR UPDATE
+                        """, statement -> statement.setLong(1, id), JdbcUserDao::mapUser);
+    }
+
+    @Override
+    public void updateAvatar(long id, String path) {
+        if (executeUpdate("UPDATE usuarios SET avatar_ruta = ? WHERE id = ?", statement -> {
+            statement.setString(1, path);
+            statement.setLong(2, id);
+        }) == 0) {
+            throw new EntityNotFoundException("Usuario no existe: " + id + ".");
+        }
+    }
+
     private static User mapUser(ResultSet resultSet) throws SQLException {
         return new User(
                 resultSet.getLong("id"),
@@ -114,7 +132,8 @@ public final class JdbcUserDao extends AbstractJdbcDao implements UserDao {
                 resultSet.getBoolean("bloqueado"),
                 resultSet.getBoolean("mostrar_nombre_fotos"),
                 resultSet.getBoolean("avisos_app"),
-                readDateTime(resultSet, "fecha_alta")
+                readDateTime(resultSet, "fecha_alta"),
+                resultSet.getString("avatar_ruta")
         );
     }
 }

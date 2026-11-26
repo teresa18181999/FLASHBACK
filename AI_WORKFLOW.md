@@ -307,3 +307,14 @@
 ### Verificación
 - ` .\mvnw.cmd -B test` con JDK 24 y destino Java 21: 66 pruebas aprobadas, ninguna fallida y una integración MySQL omitida sin configuración externa. Persisten avisos de Java y Mockito.
 - La auditoría es estática: quedan pendientes la verificación visual y del despliegue, la publicación de un remoto y la entrega del ZIP. Los wireframes locales no están versionados.
+
+## Mejora final — foto de perfil
+
+### Prompt y decisiones
+- La arquitecta solicitó como mejora final subir una foto de perfil desde la galería, sin alterar la regla de solo cámara para los eventos, y pidió una revisión final de los requisitos de entrega.
+- Las imágenes JPG/PNG de hasta 2 MiB se almacenan en `UPLOADS_DIR` con nombre generado y se sirven mediante un endpoint autenticado. La interfaz conserva las iniciales cuando no hay imagen. `usuarios.avatar_ruta` guarda la ruta privada; las bases existentes requieren aplicar una vez `db/migracion_avatar.sql` sin borrar volúmenes.
+- No se modificaron `Dockerfile`, `docker-compose.yml` ni `.env.example`. La revisión de la rúbrica no implica corregir sus carencias sin comunicación previa.
+
+### Verificación
+- ` .\mvnw.cmd -B test` con JDK 24: 70 pruebas aprobadas, ninguna fallida y una integración MySQL omitida sin configuración externa. Las 45 pruebas JavaScript pasaron y la compilación del IDE fue correcta.
+- No se comprobó la mejora visualmente en un navegador ni se ejecutó la migración en una base existente.

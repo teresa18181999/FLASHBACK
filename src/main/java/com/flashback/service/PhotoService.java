@@ -5,6 +5,7 @@ import com.flashback.dto.PhotoDto;
 import com.flashback.dto.ShotDto;
 import com.flashback.dto.ShotReceiptDto;
 import com.flashback.dto.ShotSummaryDto;
+import com.flashback.dto.UserDto;
 import com.flashback.exception.DuplicateKeyException;
 import com.flashback.model.Challenge;
 import com.flashback.model.Event;
@@ -19,6 +20,7 @@ import com.flashback.storage.PhotoStorage;
 import com.flashback.storage.StoredPhoto;
 
 import java.io.IOException;
+import java.nio.file.NoSuchFileException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -39,6 +41,55 @@ public final class PhotoService {
         this.transactionManager = Objects.requireNonNull(transactionManager, "transactionManager");
         this.photoStorage = Objects.requireNonNull(photoStorage, "photoStorage");
         this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    public UserDto uploadAvatar(long userId, byte[] image) {
+        AtomicReference<StoredPhoto> stored = new AtomicReference<>();
+        AtomicReference<String> previous = new AtomicReference<>();
+        UserDto result;
+        try {
+            result = transactionManager.execute(daos -> {
+                var user = daos.users().findByIdForUpdate(userId)
+                        .orElseThrow(() -> new ServiceException(404, "USER_NOT_FOUND", "El usuario no existe."));
+                if (user.blocked()) {
+                    throw new ServiceException(403, "USER_BLOCKED", "La cuenta está bloqueada.");
+                }
+                try {
+                    stored.set(photoStorage.store(image));
+                } catch (IOException failure) {
+                    throw new ServiceException(500, "PHOTO_STORAGE_FAILED", "No se pudo guardar el avatar.");
+                }
+                previous.set(user.avatarPath());
+                daos.users().updateAvatar(userId, stored.get().relativePath());
+                return ServiceSupport.toDto(daos.users().findById(userId).orElseThrow());
+            });
+        } catch (RuntimeException | Error failure) {
+            deleteCompensatingFile(stored.get());
+            throw failure;
+        }
+        if (previous.get() != null) {
+            deleteFile(previous.get());
+        }
+        return result;
+    }
+
+    public PhotoContentDto getAvatar(long userId, long targetId) {
+        String path = transactionManager.execute(daos -> {
+            ServiceSupport.requireActiveUser(daos, userId);
+            var user = ServiceSupport.requireUser(daos, targetId);
+            if (user.avatarPath() == null) {
+                throw new ServiceException(404, "AVATAR_NOT_FOUND", "El avatar no existe.");
+            }
+            return user.avatarPath();
+        });
+        try {
+            PhotoContent content = photoStorage.read(path);
+            return new PhotoContentDto(content.contentType(), content.bytes());
+        } catch (NoSuchFileException missing) {
+            throw new ServiceException(404, "AVATAR_NOT_FOUND", "El avatar no existe.");
+        } catch (IOException failure) {
+            throw new ServiceException(500, "PHOTO_READ_FAILED", "No se pudo leer el avatar.");
+        }
     }
 
     public ShotSummaryDto getShots(long userId, long eventId) {

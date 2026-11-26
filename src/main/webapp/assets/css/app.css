@@ -244,6 +244,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .sidebar-bottom { margin-top: auto; }
 .sidebar-user { display: flex; align-items: center; gap: 11px; padding: 15px 8px 7px; border-top: 1px solid var(--border); }
 .avatar { width: 39px; height: 39px; flex: 0 0 auto; display: inline-grid; place-items: center; border-radius: 50%; background: var(--primary); color: var(--primary-ink); font-weight: 800; }
+.avatar { position: relative; overflow: hidden; }
+.avatar-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.avatar-image[hidden] { display: none; }
+.avatar-file { max-width: 100%; }
+.avatar-upload { cursor: pointer; }
 .sidebar-user-copy { min-width: 0; flex: 1; }
 .sidebar-user-copy strong, .sidebar-user-copy span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sidebar-user-copy strong { font-size: 12px; }
@@ -605,6 +610,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .profile-head { display: flex; align-items: center; gap: 22px; margin-bottom: 25px; }
 .profile-polaroid { width: 125px; height: 145px; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 10px 10px 15px; background: var(--paper); color: #25231e; box-shadow: 0 8px 23px #0006; transform: rotate(-5deg); }
 .profile-polaroid > span { width: 100%; flex: 1; display: grid; place-items: center; background: var(--primary); color: var(--primary-ink); font-size: 35px; font-weight: 800; }
+.profile-polaroid > .avatar { height: auto; border-radius: 0; }
 .profile-polaroid small { font: 700 8px 'Space Mono', monospace; letter-spacing: .08em; }
 .profile-name { min-width: 0; flex: 1; }
 .profile-name .eyebrow { color: var(--stamp); font-size: 8px; }

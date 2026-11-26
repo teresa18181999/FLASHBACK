@@ -105,7 +105,7 @@ final class ServiceSupport {
 
     static UserDto toDto(User user) {
         return new UserDto(user.id(), user.name(), user.email(), user.bio(), user.role().name(), user.blocked(),
-                user.showNameOnPhotos(), user.appNotifications(), user.createdAt());
+                user.showNameOnPhotos(), user.appNotifications(), user.createdAt(), user.avatarPath() != null);
     }
 
     static ParticipantDto toDto(Participant participant, String name) {

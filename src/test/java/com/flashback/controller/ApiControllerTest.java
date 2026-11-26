@@ -34,6 +34,7 @@ import com.flashback.service.PhotoService;
 import com.flashback.service.TransactionManager;
 import com.flashback.service.VoteService;
 import com.flashback.storage.PhotoStorage;
+import com.flashback.storage.PhotoContent;
 import com.flashback.storage.StoredPhoto;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.FilterConfig;
@@ -476,6 +477,92 @@ class ApiControllerTest {
         assertFalse(error.get("message").textValue().isBlank());
     }
 
+    @Test
+    void avatarUploadValidatesFormatSizeAndReturnsPrivateDto() throws Exception {
+        Fixture fixture = new Fixture();
+        HttpServletRequest request = fixture.request("POST", "/me/avatar", null);
+        when(request.getAttribute(AuthenticationFilter.CURRENT_USER_ATTRIBUTE)).thenReturn(fixture.userDto(2, "USUARIO"));
+        Part part = mock(Part.class);
+        when(request.getPart("image")).thenReturn(part);
+        byte[] image = validPng();
+        when(part.getSize()).thenReturn((long) image.length);
+        when(part.getInputStream()).thenReturn(new ByteArrayInputStream(new byte[image.length]));
+        HttpServletResponse response = fixture.response();
+        fixture.servlet.service(request, response);
+        verify(response).setStatus(400);
+
+        when(part.getSize()).thenReturn(2L * 1024 * 1024 + 1);
+        response = fixture.response();
+        fixture.servlet.service(request, response);
+        verify(response).setStatus(400);
+
+        when(part.getSize()).thenReturn((long) image.length);
+        when(part.getInputStream()).thenReturn(new ByteArrayInputStream(image));
+        User user = fixture.user(2, UserRole.USUARIO, false);
+        User withAvatar = new User(user.id(), user.name(), user.email(), user.passwordHash(), user.bio(), user.role(),
+                user.blocked(), user.showNameOnPhotos(), user.appNotifications(), user.createdAt(), "photos/secret.png");
+        when(fixture.users.findByIdForUpdate(2)).thenReturn(Optional.of(user));
+        when(fixture.users.findById(2L)).thenReturn(Optional.of(withAvatar));
+        when(fixture.storage.store(any())).thenReturn(new StoredPhoto("photos/secret.png", "image/png"));
+        response = fixture.response();
+        fixture.servlet.service(request, response);
+        verify(response).setStatus(200);
+        assertEquals(true, ApiJson.mapper().readTree(fixture.responseBody()).get("hasAvatar").asBoolean());
+        assertFalse(fixture.responseBody().contains("secret.png"));
+        verify(fixture.users).updateAvatar(2, "photos/secret.png");
+    }
+
+    @Test
+    void avatarMissingReturns404() throws Exception {
+        Fixture fixture = new Fixture();
+        when(fixture.users.findById(2L)).thenReturn(Optional.of(fixture.user(2, UserRole.USUARIO, false)));
+        HttpServletRequest request = fixture.request("GET", "/users/2/avatar", null);
+        when(request.getAttribute(AuthenticationFilter.CURRENT_USER_ATTRIBUTE)).thenReturn(fixture.userDto(2, "USUARIO"));
+        HttpServletResponse response = fixture.response();
+        fixture.servlet.service(request, response);
+        verify(response).setStatus(404);
+    }
+
+    @Test
+    void avatarRoutesRequireSession() throws Exception {
+        Fixture fixture = new Fixture();
+        AuthenticationFilter filter = new AuthenticationFilter();
+        FilterConfig config = mock(FilterConfig.class);
+        ServletContext context = mock(ServletContext.class);
+        when(config.getServletContext()).thenReturn(context);
+        when(context.getAttribute(ApplicationServices.class.getName())).thenReturn(fixture.services);
+        filter.init(config);
+        for (String path : List.of("/me/avatar", "/users/2/avatar")) {
+            HttpServletRequest request = fixture.request("GET", path, null);
+            HttpServletResponse response = fixture.response();
+            FilterChain chain = mock(FilterChain.class);
+            filter.doFilter(request, response, chain);
+            verify(response).setStatus(401);
+            verify(chain, never()).doFilter(any(), any());
+        }
+    }
+
+    @Test
+    void avatarReadReturnsImageWithoutExposingPath() throws Exception {
+        Fixture fixture = new Fixture();
+        User user = fixture.user(2, UserRole.USUARIO, false);
+        User withAvatar = new User(user.id(), user.name(), user.email(), user.passwordHash(), user.bio(), user.role(),
+                user.blocked(), user.showNameOnPhotos(), user.appNotifications(), user.createdAt(), "photos/secret.png");
+        when(fixture.users.findById(2L)).thenReturn(Optional.of(withAvatar));
+        byte[] image = validPng();
+        when(fixture.storage.read("photos/secret.png")).thenReturn(new PhotoContent("image/png", image));
+        HttpServletRequest request = fixture.request("GET", "/users/2/avatar", null);
+        when(request.getAttribute(AuthenticationFilter.CURRENT_USER_ATTRIBUTE)).thenReturn(fixture.userDto(2, "USUARIO"));
+        HttpServletResponse response = fixture.response();
+        jakarta.servlet.ServletOutputStream output = mock(jakarta.servlet.ServletOutputStream.class);
+        when(response.getOutputStream()).thenReturn(output);
+        fixture.servlet.service(request, response);
+        verify(response).setStatus(200);
+        verify(response).setContentType("image/png");
+        verify(response).setHeader("X-Content-Type-Options", "nosniff");
+        verify(output).write(image);
+    }
+
     private static byte[] validPng() throws IOException {
         BufferedImage image = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
         ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -511,7 +598,7 @@ class ApiControllerTest {
 
         private UserDto userDto(long id, String role) {
             return new UserDto(id, "Test", "test@example.com", null, role, false, true, true,
-                    NOW.minusDays(1));
+                    NOW.minusDays(1), false);
         }
 
         private HttpServletResponse response() throws IOException {

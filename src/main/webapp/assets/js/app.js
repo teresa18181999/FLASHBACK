@@ -9,6 +9,8 @@
     const modal = document.getElementById('modal');
     const modalContent = document.getElementById('modal-content');
     const toastRegion = document.getElementById('toast-region');
+    let avatarVersion = Date.now();
+    let avatarUploading = false;
     const state = {
         user: null,
         view: 'home',
@@ -101,8 +103,45 @@
         return String(name || 'F').trim().split(/\s+/).slice(0, 2).map(part => part[0] || '').join('').toUpperCase();
     }
 
-    function userAvatar(name, extraClass = '') {
-        return `<span class="avatar ${extraClass}" aria-hidden="true">${escapeHtml(initials(name))}</span>`;
+    function userAvatar(name, extraClass = '', id = state.user?.id) {
+        const userId = Number(id);
+        const image = Number.isSafeInteger(userId) && userId > 0
+            ? `<img class="avatar-image" data-user-id="${userId}" src="${API}/users/${userId}/avatar?v=${avatarVersion}" alt="" loading="lazy">` : '';
+        return `<span class="avatar ${extraClass}" aria-hidden="true">${escapeHtml(initials(name))}${image}</span>`;
+    }
+
+    async function uploadAvatar(input) {
+        const file = input.files?.[0];
+        if (!file || avatarUploading) return;
+        if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 2 * 1024 * 1024 || file.size === 0) {
+            input.value = '';
+            showToast('Selecciona una imagen JPG o PNG de hasta 2 MiB.', 'error');
+            return;
+        }
+        const userId = state.user?.id;
+        avatarUploading = true;
+        input.disabled = true;
+        try {
+            const formData = new FormData();
+            formData.append('image', file);
+            await request('/me/avatar', { method: 'POST', formData });
+            avatarVersion = Math.max(Date.now(), avatarVersion + 1);
+            if (state.user?.id === userId) {
+                root.querySelectorAll('.avatar-image').forEach(image => {
+                    if (image.dataset.userId === String(userId)) {
+                        image.hidden = false;
+                        image.src = `${API}/users/${userId}/avatar?v=${avatarVersion}`;
+                    }
+                });
+                showToast('Foto de perfil actualizada.', 'success');
+            }
+        } catch (error) {
+            showToast(error.message, 'error');
+        } finally {
+            avatarUploading = false;
+            input.disabled = false;
+            input.value = '';
+        }
     }
 
     function iconSvg(name) {
@@ -472,7 +511,7 @@
                 const pages = Math.max(1, Math.ceil(filtered.length / 10));
                 state.adminPage = Math.min(state.adminPage, pages - 1);
                 const rows = filtered.slice(state.adminPage * 10, state.adminPage * 10 + 10);
-                markup = `<div class="admin-heading"><div><span class="eyebrow">GESTIÓN</span><h1>Usuarios</h1></div><button class="button button-secondary button-small" data-action="coming-soon">Exportar CSV · Próximamente</button></div><form class="admin-search" data-form="admin-search"><label for="admin-search">Buscar por nombre o email</label><input id="admin-search" name="search" value="${escapeHtml(state.adminSearch)}"><button class="button button-small">Buscar</button></form><div class="admin-filters">${[['all', 'Todos'], ['active', 'Activos'], ['blocked', 'Bloqueados'], ['admins', 'Administradores']].map(([key, label]) => `<button class="button ${state.adminFilter === key ? '' : 'button-secondary'} button-small" data-action="admin-filter" data-filter="${key}">${label}</button>`).join('')}</div><section class="admin-card">${rows.length ? rows.map(user => `<article class="admin-row"><div class="admin-user">${userAvatar(user.name)}<div><strong>${escapeHtml(user.name)}</strong><p>${escapeHtml(user.email)}</p><small>${escapeHtml(user.role)} · ${user.blocked ? 'BLOQUEADO' : 'ACTIVO'} · Alta ${escapeHtml(dateTimeLabel(user.createdAt))}</small></div></div>${Number(user.id) !== Number(state.user.id) ? `<div class="admin-actions">${adminButton(user.blocked ? 'Desbloquear' : 'Bloquear', user.blocked ? 'unblock' : 'block', user.id)}${adminButton('Eliminar', 'delete-user', user.id)}</div>` : ''}</article>`).join('') : '<p class="muted">No hay usuarios que coincidan.</p>'}<div class="admin-pagination"><span>${filtered.length} usuarios · Página ${state.adminPage + 1} de ${pages}</span><button class="button button-secondary button-small" data-action="admin-page" data-page="${state.adminPage - 1}" ${state.adminPage === 0 ? 'disabled' : ''}>Anterior</button><button class="button button-secondary button-small" data-action="admin-page" data-page="${state.adminPage + 1}" ${state.adminPage + 1 >= pages ? 'disabled' : ''}>Siguiente</button></div></section>`;
+                markup = `<div class="admin-heading"><div><span class="eyebrow">GESTIÓN</span><h1>Usuarios</h1></div><button class="button button-secondary button-small" data-action="coming-soon">Exportar CSV · Próximamente</button></div><form class="admin-search" data-form="admin-search"><label for="admin-search">Buscar por nombre o email</label><input id="admin-search" name="search" value="${escapeHtml(state.adminSearch)}"><button class="button button-small">Buscar</button></form><div class="admin-filters">${[['all', 'Todos'], ['active', 'Activos'], ['blocked', 'Bloqueados'], ['admins', 'Administradores']].map(([key, label]) => `<button class="button ${state.adminFilter === key ? '' : 'button-secondary'} button-small" data-action="admin-filter" data-filter="${key}">${label}</button>`).join('')}</div><section class="admin-card">${rows.length ? rows.map(user => `<article class="admin-row"><div class="admin-user">${userAvatar(user.name, '', user.id)}<div><strong>${escapeHtml(user.name)}</strong><p>${escapeHtml(user.email)}</p><small>${escapeHtml(user.role)} · ${user.blocked ? 'BLOQUEADO' : 'ACTIVO'} · Alta ${escapeHtml(dateTimeLabel(user.createdAt))}</small></div></div>${Number(user.id) !== Number(state.user.id) ? `<div class="admin-actions">${adminButton(user.blocked ? 'Desbloquear' : 'Bloquear', user.blocked ? 'unblock' : 'block', user.id)}${adminButton('Eliminar', 'delete-user', user.id)}</div>` : ''}</article>`).join('') : '<p class="muted">No hay usuarios que coincidan.</p>'}<div class="admin-pagination"><span>${filtered.length} usuarios · Página ${state.adminPage + 1} de ${pages}</span><button class="button button-secondary button-small" data-action="admin-page" data-page="${state.adminPage - 1}" ${state.adminPage === 0 ? 'disabled' : ''}>Anterior</button><button class="button button-secondary button-small" data-action="admin-page" data-page="${state.adminPage + 1}" ${state.adminPage + 1 >= pages ? 'disabled' : ''}>Siguiente</button></div></section>`;
             }
             setView(`<section class="admin-page">${markup}</section>`);
         } catch (error) {
@@ -649,7 +688,7 @@
         const activeParticipants = participants.filter(participant => participant.status === 'ACTIVO');
         const recentActivity = activeParticipants.slice().sort((left, right) =>
             (apiDate(right.joinedAt)?.getTime() || 0) - (apiDate(left.joinedAt)?.getTime() || 0))
-            .slice(0, 5).map(participant => `<li class="activity-row">${userAvatar(participant.name, 'activity-avatar')}<span><strong>${escapeHtml(participant.name || 'Participante')}</strong> se ha unido al evento <small>· ${escapeHtml(relativeTime(participant.joinedAt))}</small></span></li>`).join('');
+            .slice(0, 5).map(participant => `<li class="activity-row">${userAvatar(participant.name, 'activity-avatar', participant.userId ?? null)}<span><strong>${escapeHtml(participant.name || 'Participante')}</strong> se ha unido al evento <small>· ${escapeHtml(relativeTime(participant.joinedAt))}</small></span></li>`).join('');
         const newJoinNotice = detail.newJoins?.length ? `<div class="join-notice" role="status"><strong>Desde tu última visita</strong><span>${detail.newJoins.map(participant => `${escapeHtml(participant.name || 'Una persona')} se ha unido al evento · ${escapeHtml(relativeTime(participant.joinedAt))}`).join('<br>')}</span></div>` : '';
         const challengeRows = challenges.length ? challenges.map(challenge => {
             const done = completed.has(challenge.id);
@@ -685,7 +724,7 @@
         const role = isHost ? '<span class="host-badge">ANFITRIONA/ANFITRIÓN</span>' : '';
         const expel = canExpel && !isHost
             ? `<button class="button button-danger button-small" type="button" data-action="confirm-expel" data-user-id="${participantId}">Expulsar</button>` : '';
-        return `<div class="participant-row">${userAvatar(name, 'participant-avatar')}<div class="setting-copy"><strong>${escapeHtml(name)}</strong><span>${Number(participant.shotsTaken || 0)}/${Number(event.maxPhotos)} fotos</span></div>${role}${expel}</div>`;
+        return `<div class="participant-row">${userAvatar(name, 'participant-avatar', participant.userId ?? null)}<div class="setting-copy"><strong>${escapeHtml(name)}</strong><span>${Number(participant.shotsTaken || 0)}/${Number(event.maxPhotos)} fotos</span></div>${role}${expel}</div>`;
     }
 
     function renderShotPreview(detail) {
@@ -986,7 +1025,7 @@
         const photoCount = Number(stats.photosTaken || 0);
         const winnerCount = Array.isArray(state.winningPhotos) ? state.winningPhotos.length : 0;
         const empty = eventCount === 0 && photoCount === 0;
-        setView(`<section class="profile-page"><div class="profile-head"><div class="profile-polaroid" aria-hidden="true"><span>${escapeHtml(initials(user?.name || ''))}</span><small>FLASHBACK</small></div><div class="profile-name"><span class="eyebrow">TU HISTORIA EN FLASHBACK</span><h1>${escapeHtml(user?.name || '')}</h1><p>${escapeHtml(user?.email || '')}</p></div><button class="text-button" type="button" data-nav="profile-edit">Editar</button></div>
+        setView(`<section class="profile-page"><div class="profile-head"><div class="profile-polaroid" aria-hidden="true">${userAvatar(user?.name)}<small>FLASHBACK</small></div><div class="profile-name"><span class="eyebrow">TU HISTORIA EN FLASHBACK</span><h1>${escapeHtml(user?.name || '')}</h1><p>${escapeHtml(user?.email || '')}</p></div><button class="text-button" type="button" data-nav="profile-edit">Editar</button></div>
             <section class="profile-stats" aria-label="Estadísticas"><div><strong>${eventCount.toString().padStart(2, '0')}</strong><span>EVENTOS</span></div><div><strong>${photoCount}</strong><span>FOTOS</span></div><div><strong>${winnerCount.toString().padStart(2, '0')}</strong><span>GANADORAS</span></div></section>
             ${empty ? `<section class="profile-first-reel"><span>${iconSvg('bolt')}</span><div><strong>Empieza tu primer carrete</strong><p>Crea un evento y comparte el código con tus amigos.</p></div><button class="button button-secondary button-small" type="button" data-action="open-create">Crear evento</button></section>` : ''}
             <section class="profile-menu-section"><span class="eyebrow">MI CÁMARA</span><div class="profile-menu-card"><button class="profile-menu-row" type="button" data-nav="events"><span class="profile-menu-icon">${iconSvg('events')}</span><span><strong>Mis eventos</strong><small>Activos y revelados</small></span>${iconSvg('chevron')}</button><button class="profile-menu-row" type="button" data-nav="winners"><span class="profile-menu-icon">${iconSvg('winners')}</span><span><strong>Fotos ganadoras</strong><small>Tus recuerdos favoritos</small></span>${iconSvg('chevron')}</button></div></section>
@@ -998,7 +1037,7 @@
     function renderProfileEdit() {
         const user = state.profile || state.user;
         setView(`<div class="form-page-heading"><button class="icon-button" type="button" data-nav="profile" aria-label="Volver">${iconSvg('chevron')}</button><span>Editar perfil</span><span></span></div><section class="account-page">
-            <div class="profile-polaroid profile-polaroid-large" aria-hidden="true"><span>${escapeHtml(initials(user?.name || ''))}</span><small>FLASHBACK</small></div><button class="button button-secondary button-small" type="button" data-action="coming-soon">${iconSvg('camera')} Cambiar foto · Próximamente</button>
+            <div class="profile-polaroid profile-polaroid-large" aria-hidden="true">${userAvatar(user?.name)}<small>FLASHBACK</small></div><label class="button button-secondary button-small avatar-upload" for="avatar-file">${iconSvg('camera')} Cambiar foto</label><input id="avatar-file" class="avatar-file" type="file" accept="image/jpeg,image/png" aria-describedby="avatar-hint"><span id="avatar-hint" class="field-hint">JPG o PNG, máximo 2 MiB.</span>
             <form class="form-stack account-form" data-form="profile" novalidate><div class="field"><label for="profile-name">Nombre</label><input id="profile-name" name="name" value="${escapeHtml(user?.name || '')}" maxlength="80" required></div><div class="field"><label for="profile-email">Email</label><input id="profile-email" value="${escapeHtml(user?.email || '')}" readonly></div><div class="field"><label for="profile-bio">Bio (opcional)</label><textarea id="profile-bio" name="bio" maxlength="500" placeholder="Unas palabras sobre ti">${escapeHtml(user?.bio || '')}</textarea></div><div class="form-error" data-form-error role="alert"></div><button class="button button-block" type="submit">Guardar cambios</button></form>
             </section>`);
     }
@@ -1684,6 +1723,7 @@
 
         root.addEventListener('error', event => {
             if (event.target.matches?.('.admin-report-photo')) event.target.hidden = true;
+            if (event.target.matches?.('.avatar-image')) event.target.hidden = true;
         }, true);
         root.addEventListener('click', event => {
             const nav = event.target.closest('[data-nav]');
@@ -1728,6 +1768,7 @@
             handleFormSubmit(form);
         });
         root.addEventListener('change', event => {
+            if (event.target.matches('#avatar-file')) uploadAvatar(event.target);
             if (event.target.matches('[data-action="toggle-name"]')) savePreference(event.target.checked);
             if (event.target.matches('[data-action="permission-camera"]')) state.permissionCamera = event.target.checked;
             if (event.target.matches('[data-action="permission-notifications"]')) state.permissionNotifications = event.target.checked;

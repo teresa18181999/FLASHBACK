@@ -50,6 +50,29 @@ function browser(url = 'https://example.test/flashback/', authenticated = true, 
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
+test('perfil, barra lateral y usuarios administrativos usan el avatar correspondiente', async () => {
+    const response = payload => ({ ok: true, status: 200, json: async () => payload });
+    const b = browser(undefined, true, false, url => {
+        if (url.endsWith('/me')) return response({ id: 1, name: 'Ana' });
+        if (url.includes('/admin/users?')) return response({ items: [{ id: 9, name: 'Luis', role: 'USER' }], total: 1 });
+        if (url.endsWith('/admin/stats')) return response({});
+        return null;
+    });
+    await b.app.initialize();
+    b.app.navigate('profile-edit');
+    await settle();
+    assert.match(b.root.innerHTML, /\/users\/1\/avatar\?v=/);
+    assert.match(b.view.innerHTML, /\/users\/1\/avatar\?v=/);
+    assert.match(b.view.innerHTML, /id="avatar-file"[^>]+accept="image\/jpeg,image\/png"/);
+    b.app.navigate('profile');
+    await settle();
+    assert.match(b.view.innerHTML, /\/users\/1\/avatar\?v=/);
+    b.app.state.user = { id: 1, role: 'ADMIN' };
+    b.app.navigate('admin-users');
+    await settle();
+    assert.match(b.view.innerHTML, /\/users\/9\/avatar\?v=/);
+});
+
 test('inicio enlaza tarjetas, anfitrión y filtro activo con historial', async () => {
     const active = { id: 42, name: 'Fiesta', hostId: 1, inProgress: true, maxPhotos: 10 };
     const response = payload => ({ ok: true, json: async () => payload });

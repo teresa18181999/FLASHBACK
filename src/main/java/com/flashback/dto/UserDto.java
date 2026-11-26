@@ -11,6 +11,7 @@ public record UserDto(
         boolean blocked,
         boolean showNameOnPhotos,
         boolean appNotifications,
-        LocalDateTime createdAt
+        LocalDateTime createdAt,
+        boolean hasAvatar
 ) {
 }

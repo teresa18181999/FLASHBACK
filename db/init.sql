@@ -9,6 +9,7 @@ CREATE TABLE usuarios (
     email VARCHAR(254) NOT NULL,
     password_hash VARCHAR(60) NOT NULL,
     bio TEXT NULL,
+    avatar_ruta VARCHAR(1024) NULL,
     rol ENUM('USUARIO', 'ADMIN') NOT NULL DEFAULT 'USUARIO',
     bloqueado BOOLEAN NOT NULL DEFAULT FALSE,
     mostrar_nombre_fotos BOOLEAN NOT NULL DEFAULT TRUE,

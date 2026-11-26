@@ -4,6 +4,7 @@ CREATE TABLE usuarios (
     email VARCHAR(254) NOT NULL UNIQUE,
     password_hash VARCHAR(60) NOT NULL,
     bio TEXT,
+    avatar_ruta VARCHAR(1024),
     rol VARCHAR(8) NOT NULL DEFAULT 'USUARIO' CHECK (rol IN ('USUARIO', 'ADMIN')),
     bloqueado BOOLEAN NOT NULL DEFAULT FALSE,
     mostrar_nombre_fotos BOOLEAN NOT NULL DEFAULT TRUE,

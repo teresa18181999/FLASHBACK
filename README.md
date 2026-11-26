@@ -6,7 +6,7 @@ Flashback es una aplicación web para compartir eventos mediante carretes fotogr
 
 ## Funcionalidades
 
-- Registro, inicio de sesión, perfil y preferencias de privacidad.
+- Registro, inicio de sesión, perfil con foto JPG/PNG de hasta 2 MiB y preferencias de privacidad.
 - Creación y gestión de eventos, invitaciones por código o QR, participantes y retos.
 - Captura con límite de disparos, revelado programado, galería, votación y resultados.
 - Reportes de fotos y panel de administración para usuarios, eventos y moderación.
@@ -73,6 +73,7 @@ La base es `/api`; salvo autenticación y recursos públicos, las operaciones re
 | POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` | Registro y sesión |
 | GET | `/api/auth/session`, `/api/me`, `/api/me/stats` | Sesión, perfil y estadísticas |
 | PATCH, DELETE | `/api/me` | Editar o eliminar cuenta |
+| POST, GET | `/api/me/avatar`, `/api/users/{id}/avatar` | Subir foto de perfil y consultar su contenido con sesión |
 | GET | `/api/event-types`, `/api/events` | Tipos y eventos propios; filtro `state` |
 | POST | `/api/events`, `/api/events/join` | Crear evento o unirse por código |
 | GET, PATCH, DELETE | `/api/events/{id}` | Consultar, editar o eliminar evento |
@@ -145,6 +146,8 @@ Las cuentas de prueba `teresa@gmail.com` (usuaria) y `admin@flashback.app` (admi
 ### Persistencia
 
 `docker compose down` seguido de `docker compose up -d` conserva los volúmenes. `docker compose down -v` elimina **tanto la base como las fotos**; al volver a arrancar se inicializa de nuevo la base. Haz copia de seguridad antes de borrar los volúmenes.
+
+En una base existente, aplica una sola vez `db/migracion_avatar.sql` a la base configurada antes de iniciar la nueva versión. El script de inicialización no se ejecuta de nuevo sobre un volumen existente; no es necesario borrar los volúmenes.
 
 ## Pruebas
 
