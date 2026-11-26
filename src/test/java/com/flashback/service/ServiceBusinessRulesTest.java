@@ -47,6 +47,22 @@ class ServiceBusinessRulesTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-06-01T12:00:00Z"), ZoneOffset.UTC);
 
     @Test
+    void eventInProgressUsesUtcHalfOpenIntervalAtStartAndRevealBoundaries() {
+        Event event = new Event(100, 1, 1, "Boundary", NOW, NOW.plusHours(1), 10, "BOUND01");
+
+        assertFalse(ServiceSupport.isInProgress(event,
+                Clock.fixed(NOW.minusNanos(1).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)));
+        assertTrue(ServiceSupport.isInProgress(event,
+                Clock.fixed(NOW.toInstant(ZoneOffset.UTC), ZoneOffset.UTC)));
+        assertTrue(ServiceSupport.isInProgress(event,
+                Clock.fixed(NOW.plusHours(1).minusNanos(1).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)));
+        assertFalse(ServiceSupport.isInProgress(event,
+                Clock.fixed(NOW.plusHours(1).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)));
+        assertFalse(ServiceSupport.isInProgress(event,
+                Clock.fixed(NOW.plusHours(1).plusNanos(1).toInstant(ZoneOffset.UTC), ZoneOffset.UTC)));
+    }
+
+    @Test
     void captureRejectsThePhotoAfterTheParticipantReachedTheLimit() throws Exception {
         Fixture fixture = new Fixture();
         when(fixture.events.findByIdForUpdate(100L)).thenReturn(Optional.of(fixture.activeEvent));

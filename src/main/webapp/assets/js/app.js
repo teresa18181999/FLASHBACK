@@ -12,6 +12,7 @@
         view: 'home',
         eventId: null,
         events: [],
+        eventResults: [],
         eventTypes: [],
         eventFilter: 'all',
         detail: null,
@@ -19,11 +20,13 @@
         stats: null,
         preferences: null,
         cameraStream: null,
+        cameraEvents: [],
         qrStream: null,
         qrAnimationFrame: null,
         cameraReceipt: null,
         cameraShots: null,
         countdownTimer: null,
+        lastEventStateRefresh: 0,
         onboardingStep: 0,
         draftChallenges: [],
         eventDraft: {},
@@ -112,7 +115,9 @@
 
     async function request(path, options = {}) {
         const headers = new Headers(options.headers || {});
-        const init = { method: options.method || 'GET', credentials: 'same-origin', headers };
+        const method = options.method || 'GET';
+        const init = { method, credentials: 'same-origin', headers };
+        if (method === 'GET') init.cache = 'no-store';
         if (options.formData) {
             init.body = options.formData;
         } else if (options.body !== undefined) {
@@ -326,13 +331,15 @@
     }
 
     function eventIsRevealed(event) {
-        const date = apiDate(event?.revealsAt);
-        return Boolean(date && Date.now() >= date.getTime());
+        return event?.revealed === true;
     }
 
     function eventHasStarted(event) {
-        const date = apiDate(event?.startsAt);
-        return Boolean(date && Date.now() >= date.getTime());
+        return event?.inProgress === true || eventIsRevealed(event);
+    }
+
+    function eventIsInProgress(event) {
+        return event?.inProgress === true;
     }
 
     function statusChip(event) {
@@ -343,14 +350,16 @@
 
     function eventCard(event) {
         const revealed = eventIsRevealed(event);
+        const inProgress = eventIsInProgress(event);
         const participantCount = Number(event.participantCount || event.participantsCount || 0);
         const date = apiDate(event.startsAt);
         const stamp = date ? new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit', year: '2-digit' }).format(date) : '';
-        return `<a class="event-card ${revealed ? 'event-card-revealed' : 'event-card-active'}" href="${escapeHtml(`${APP_BASE}?event=${Number(event.id)}`)}" data-event-id="${Number(event.id)}" aria-label="Abrir evento ${escapeHtml(event.name)}">
-            ${revealed ? `<span class="event-mini-polaroid"><span class="event-mini-photo ${eventTypeClass(event)}"><span class="date-stamp">${escapeHtml(stamp)}</span></span></span>` : `<span class="event-card-cover ${eventTypeClass(event)}"><span class="event-type-chip">EN CURSO</span><span class="cover-people" aria-hidden="true"><i></i><i></i><i></i></span></span>`}
+        const countdownTarget = inProgress ? event.revealsAt : event.startsAt;
+        return `<a class="event-card ${revealed ? 'event-card-revealed' : inProgress ? 'event-card-active' : 'event-card-upcoming'}" href="${escapeHtml(`${APP_BASE}?event=${Number(event.id)}`)}" data-event-id="${Number(event.id)}" aria-label="Abrir evento ${escapeHtml(event.name)}">
+            ${revealed ? `<span class="event-mini-polaroid"><span class="event-mini-photo ${eventTypeClass(event)}"><span class="date-stamp">${escapeHtml(stamp)}</span></span></span>` : `<span class="event-card-cover ${eventTypeClass(event)}"><span class="event-type-chip">${inProgress ? 'EN CURSO' : 'PRÓXIMAMENTE'}</span><span class="cover-people" aria-hidden="true"><i></i><i></i><i></i></span></span>`}
             <span class="event-card-body"><span class="event-card-heading"><span><span class="event-type-label">${escapeHtml(eventTypeName(event))}</span><strong>${escapeHtml(event.name)}</strong></span>${revealed ? '<span class="revealed-label">REVELADO</span>' : iconSvg('chevron')}</span>
                 <span class="event-meta"><span>${escapeHtml(dateTimeLabel(event.startsAt, { year: undefined, hour: undefined, minute: undefined }))}</span><span>${Number(event.maxPhotos)} fotos por persona${participantCount ? ` · ${participantCount} participantes` : ''}</span></span>
-                ${revealed ? '' : `<span class="event-countdown"><span>${iconSvg('clock')} Se revela en</span><strong>${escapeHtml(durationUntil(event.revealsAt))}</strong></span>`}
+                ${revealed ? '' : `<span class="event-countdown"><span>${iconSvg('clock')} ${inProgress ? 'Se revela en' : 'Empieza en'}</span><strong>${escapeHtml(durationUntil(countdownTarget))}</strong></span>`}
             </span>
         </a>`;
     }
@@ -364,18 +373,19 @@
         const [eventsResult, statsResult, typesResult] = await Promise.allSettled([
             request('/events?state=all'), request('/me/stats'), request('/event-types')
         ]);
-        if (eventsResult.status === 'fulfilled') state.events = Array.isArray(eventsResult.value) ? eventsResult.value : [];
-        if (statsResult.status === 'fulfilled') state.stats = statsResult.value;
-        if (typesResult.status === 'fulfilled') state.eventTypes = typesResult.value || [];
-        if (eventsResult.status === 'rejected' && statsResult.status === 'rejected') {
+        if (eventsResult.status === 'rejected') {
             setView(`<div class="empty-state"><div class="empty-state-inner"><h2>No pudimos cargar tus eventos</h2><p>${escapeHtml(eventsResult.reason.message)}</p><button class="button" data-action="retry-home">Intentar de nuevo</button></div></div>`);
             return;
         }
+        state.events = Array.isArray(eventsResult.value) ? eventsResult.value : [];
+        if (statsResult.status === 'fulfilled') state.stats = statsResult.value;
+        if (typesResult.status === 'fulfilled') state.eventTypes = typesResult.value || [];
         renderDashboard();
     }
 
     function renderDashboard() {
-        const active = state.events.filter(event => !eventIsRevealed(event));
+        const active = state.events.filter(eventIsInProgress);
+        const upcoming = state.events.filter(event => !eventIsInProgress(event) && !eventIsRevealed(event));
         const revealed = state.events.filter(event => eventIsRevealed(event));
         const name = String(state.user?.name || '').split(' ')[0] || 'AMIGA';
         const empty = state.events.length === 0;
@@ -387,6 +397,7 @@
             ${empty ? `<section class="home-empty-state"><div class="empty-polaroids" aria-hidden="true"><span>+</span><span>+</span></div><h2>Tu carrete está vacío</h2><p>Crea tu primer evento o únete al de un amigo con su código.</p><button class="button button-block" type="button" data-action="open-create">Crear mi primer evento</button><button class="text-button" type="button" data-action="open-join">Tengo un código</button></section>
                 <section class="how-it-works"><span class="eyebrow">CÓMO FUNCIONA</span><ol><li><b>1</b><span><strong>Crea un evento</strong><small>Viaje, fiesta, boda… tú eliges.</small></span></li><li><b>2</b><span><strong>Comparte el código</strong><small>Tus amigos se unen al carrete.</small></span></li><li><b>3</b><span><strong>Espera el revelado</strong><small>Las fotos aparecen todas a la vez.</small></span></li></ol></section>` : `<section class="home-events">
                 ${active.length ? `<div class="home-section-heading"><span class="eyebrow">ACTIVOS · ${active.length}</span><button class="text-button" type="button" data-nav="events">Ver todos ${iconSvg('arrow')}</button></div><div class="events-list">${active.slice(0, 3).map(eventCard).join('')}</div>` : ''}
+                ${upcoming.length ? `<div class="home-section-heading upcoming-heading"><span class="eyebrow">PRÓXIMAMENTE · ${upcoming.length}</span><button class="text-button" type="button" data-nav="events">Ver todos ${iconSvg('arrow')}</button></div><div class="events-list upcoming-list">${upcoming.slice(0, 3).map(eventCard).join('')}</div>` : ''}
                 ${revealed.length ? `<div class="home-section-heading revealed-heading"><span class="eyebrow">REVELADOS · ${revealed.length}</span><button class="text-button" type="button" data-nav="events">Ver todos ${iconSvg('arrow')}</button></div><div class="events-list revealed-list">${revealed.slice(0, 3).map(eventCard).join('')}</div>` : ''}
             </section>`}`);
     }
@@ -395,11 +406,22 @@
         return `<div class="events-empty"><div class="empty-polaroids" aria-hidden="true"><span>+</span><span>+</span></div><h2>Tu carrete está vacío</h2><p>Crea tu primer evento o únete al de un amigo con su código.</p><button class="button" data-action="open-create">Crear mi primer evento</button><button class="text-button" data-action="open-join">Tengo un código</button></div>`;
     }
 
+    function emptyFilteredEvents(filter) {
+        const message = filter === 'active' ? 'No tienes eventos en curso' : 'Aún no tienes eventos revelados';
+        return `<div class="events-empty"><div class="empty-polaroids" aria-hidden="true"><span>+</span><span>+</span></div><h2>${message}</h2><p>Prueba otro filtro para ver el resto de tus eventos.</p><button class="button button-secondary" type="button" data-event-filter="all">Ver todos mis eventos</button></div>`;
+    }
+
     async function loadEventsPage() {
         showLoading('Buscando tus eventos…');
         try {
-            state.events = await request('/events?state=all');
-            state.events = Array.isArray(state.events) ? state.events : [];
+            const [allEvents, selectedEvents] = await Promise.all([
+                request('/events?state=all'),
+                state.eventFilter === 'all' ? Promise.resolve(null) : request(`/events?state=${encodeURIComponent(state.eventFilter)}`)
+            ]);
+            state.events = Array.isArray(allEvents) ? allEvents : [];
+            state.eventResults = state.eventFilter === 'all'
+                ? state.events
+                : Array.isArray(selectedEvents) ? selectedEvents : [];
             if (!state.eventTypes.length) state.eventTypes = await request('/event-types');
             renderEventsPage();
         } catch (error) {
@@ -411,17 +433,11 @@
         const filters = [
             ['all', 'Todos'], ['active', 'En curso'], ['revealed', 'Revelados']
         ].map(([value, label]) => `<button class="button button-small ${state.eventFilter === value ? '' : 'button-secondary'}" data-event-filter="${value}">${label}</button>`).join('');
-        const now = Date.now();
-        const filtered = state.events.filter(event => {
-            const reveal = apiDate(event.revealsAt)?.getTime() || 0;
-            const start = apiDate(event.startsAt)?.getTime() || 0;
-            if (state.eventFilter === 'active') return now >= start && now < reveal;
-            if (state.eventFilter === 'revealed') return now >= reveal;
-            return true;
-        });
+        const filtered = state.eventResults;
+        const emptyContent = state.events.length === 0 ? emptyEvents() : emptyFilteredEvents(state.eventFilter);
         setView(`<div class="events-page-heading"><button class="icon-button" type="button" data-nav="home" aria-label="Volver">${iconSvg('chevron')}</button><h1>Mis eventos</h1><button class="icon-button create-event-icon" type="button" data-action="open-create" aria-label="Crear evento">${iconSvg('create')}</button></div>
             <div class="event-filter-tabs">${filters}</div>
-            ${filtered.length ? `<div class="events-list">${filtered.map(eventCard).join('')}</div>` : emptyEvents()}`);
+            ${filtered.length ? `<div class="events-list">${filtered.map(eventCard).join('')}</div>` : emptyContent}`);
     }
 
     function setView(markup) {
@@ -553,8 +569,14 @@
         if (!detail || !target) return;
         const event = detail.event;
         const isStarted = eventHasStarted(event);
-        target.textContent = durationUntil(detail.revealed ? event.revealsAt : isStarted ? event.revealsAt : event.startsAt);
-        if (!detail.revealed && eventIsRevealed(event)) loadEventDetail(event.id);
+        const countdownTarget = detail.revealed || eventIsRevealed(event) || isStarted ? event.revealsAt : event.startsAt;
+        target.textContent = durationUntil(countdownTarget);
+        const boundary = apiDate(countdownTarget);
+        const now = Date.now();
+        if (!eventIsRevealed(event) && boundary && boundary.getTime() <= now && now - state.lastEventStateRefresh >= 15000) {
+            state.lastEventStateRefresh = now;
+            loadEventDetail(event.id);
+        }
     }
 
     async function loadCameraLanding() {
@@ -568,16 +590,19 @@
         renderShell();
         showLoading('Buscando un evento en curso…');
         try {
-            state.events = await request('/events?state=all');
-            state.events = Array.isArray(state.events) ? state.events : [];
-            const active = state.events.filter(event => eventHasStarted(event) && !eventIsRevealed(event))
-                .sort((left, right) => (apiDate(left.revealsAt)?.getTime() || 0) - (apiDate(right.revealsAt)?.getTime() || 0));
+            const active = await request('/events?state=active');
+            state.cameraEvents = Array.isArray(active) ? active : [];
             if (!active.length) {
                 renderCameraEmpty();
                 return;
             }
+            if (active.length > 1) {
+                renderCameraEventChoices(active);
+                return;
+            }
             state.eventId = Number(active[0].id);
             await loadEventDetail(state.eventId);
+            if (state.view === 'camera' && state.detail && !state.detail.revealed) await openCamera();
         } catch (error) {
             setView(`<div class="camera-empty-state"><h1>No pudimos buscar tus eventos</h1><p>${escapeHtml(error.message)}</p><button class="button" type="button" data-action="retry-camera">Intentar de nuevo</button></div>`);
         }
@@ -585,6 +610,10 @@
 
     function renderCameraEmpty() {
         setView(`<section class="camera-empty-state"><span class="empty-polaroids" aria-hidden="true"><span>+</span><span>+</span></span><span class="eyebrow">CÁMARA</span><h1>No tienes eventos en curso</h1><p>Únete a un carrete o crea un evento para empezar a capturar momentos.</p><div class="camera-empty-actions"><button class="button" type="button" data-action="open-create">Crear evento</button><button class="button button-secondary" type="button" data-action="open-join">Unirme a un evento</button></div></section>`);
+    }
+
+    function renderCameraEventChoices(events) {
+        setView(`<section class="camera-event-picker"><span class="eyebrow">CÁMARA</span><h1>Elige tu evento</h1><p>Tienes varios carretes en curso. Selecciona dónde quieres hacer fotos.</p><div class="camera-event-options">${events.map(event => `<button class="camera-event-option" type="button" data-action="select-camera-event" data-camera-event-id="${Number(event.id)}"><span class="camera-event-option-copy"><small>${escapeHtml(eventTypeName(event))}</small><strong>${escapeHtml(event.name)}</strong><span>${escapeHtml(durationUntil(event.revealsAt))} para el revelado</span></span>${iconSvg('chevron')}</button>`).join('')}</div></section>`);
     }
 
     function renderCameraLanding() {
@@ -1199,6 +1228,7 @@
                 const joined = await request('/events/join', { method: 'POST', body: { code: invitationCode.toUpperCase() } });
                 showToast('Te uniste al evento desde la invitación.', 'success');
                 cleanQuery();
+                await refreshEvents();
                 navigate('event', joined.id);
                 return;
             } catch (error) {
@@ -1294,6 +1324,14 @@
         if (action === 'back-to-camera') { stopCamera(); renderCameraLanding(); return; }
         if (action === 'open-camera') { await openCamera(); return; }
         if (action === 'resume-camera') { await openCamera(); return; }
+        if (action === 'select-camera-event') {
+            const eventId = Number(element.dataset.cameraEventId);
+            if (!state.cameraEvents.some(event => Number(event.id) === eventId)) return;
+            state.eventId = eventId;
+            await loadEventDetail(eventId);
+            if (state.view === 'camera' && state.detail && !state.detail.revealed) await openCamera();
+            return;
+        }
         if (action === 'capture') { await capturePhoto(); return; }
         if (action === 'invite') { await openInviteModal(); return; }
         if (action === 'edit-event') { openCreateEvent(state.detail?.event); return; }
@@ -1376,7 +1414,7 @@
             const nav = event.target.closest('[data-nav]');
             if (nav) { navigate(nav.dataset.nav); return; }
             const filter = event.target.closest('[data-event-filter]');
-            if (filter) { state.eventFilter = filter.dataset.eventFilter; renderEventsPage(); return; }
+            if (filter) { state.eventFilter = filter.dataset.eventFilter; loadEventsPage(); return; }
             const action = event.target.closest('[data-action]');
             if (action) { handleAction(action.dataset.action, action); return; }
             const eventCardElement = event.target.closest('[data-event-id]');

@@ -87,13 +87,20 @@ final class ServiceSupport {
     }
 
     static boolean isInProgress(Event event, Clock clock) {
-        LocalDateTime now = LocalDateTime.now(clock);
+        return isInProgress(event, LocalDateTime.now(clock));
+    }
+
+    private static boolean isInProgress(Event event, LocalDateTime now) {
         return !now.isBefore(event.startsAt()) && now.isBefore(event.revealsAt());
     }
 
-    static EventDto toDto(Event event) {
+    static EventDto toDto(Event event, Clock clock) {
+        return toDto(event, LocalDateTime.now(clock));
+    }
+
+    static EventDto toDto(Event event, LocalDateTime now) {
         return new EventDto(event.id(), event.typeId(), event.hostId(), event.name(), event.startsAt(),
-                event.revealsAt(), event.maxPhotos());
+                event.revealsAt(), event.maxPhotos(), isInProgress(event, now), !now.isBefore(event.revealsAt()));
     }
 
     static UserDto toDto(User user) {

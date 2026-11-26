@@ -191,3 +191,23 @@
 
 ### Correcciones de la arquitecta
 - La solicitud actual recoge los fallos observados durante su revisión visual: bienvenida ausente, Cámara reutilizando Mis eventos, barra superior y navegación incorrectas, y diferencias en Inicio y Perfil. La fase 7 sigue pendiente de autorización expresa.
+
+## Corrección de estados de eventos — revisión de la arquitecta
+
+### Prompt recibido
+- La arquitecta detectó al probar en el navegador que un evento propio en curso no aparecía en el filtro «En curso» ni en Cámara; pidió unificar el intervalo con límites `[fecha_inicio, hora_revelado)`, validar `GET /api/events?state=active`, abrir el visor C1 y refrescar datos tras crear/unirse.
+- También pidió que un filtro sin resultados no muestre el vacío de una cuenta sin eventos, añadir pruebas de los límites temporales, ejecutar ` .\mvnw.cmd -B test`, registrar el origen en esta bitácora y hacer commit sin iniciar la fase 7.
+
+### Decisiones y cambios
+- El estado autoritativo se representa en el DTO de evento y se calcula con el reloj UTC del servidor mediante `fecha_inicio <= ahora < hora_revelado`. `EventService.listMine` incluye solo participaciones `ACTIVO`, incluida la fila activa del anfitrión, y `GET /api/events?state=active` filtra por el mismo estado DTO.
+- La interfaz consume `inProgress`/`revealed` del servidor en Inicio y filtros; las lecturas usan `cache: no-store`. Cámara obtiene la lista activa, permite seleccionar si hay varias y abre el visor al elegir un evento. Crear/unirse refresca la lista; si falla la lectura de Inicio no se presenta la lista anterior como actual.
+- Mis eventos conserva el vacío «Tu carrete está vacío» únicamente cuando no hay ningún evento; para filtros sin resultados muestra mensajes específicos.
+- Para desbloquear la compilación, el mapeo de eventos de `AdminService` usa su reloj inyectado; no se añadió funcionalidad administrativa ni se inició la fase 7.
+
+### Verificación
+- Se añadieron pruebas para instantes inmediatamente anteriores, exactos y posteriores al inicio/revelado, además de un test REST para evento activo, anfitrión activo y exclusión de participación expulsada.
+- `node --check src/main/webapp/assets/js/app.js`: correcto. ` .\mvnw.cmd -B test`: **51 tests aprobados, 0 fallos, 0 errores y 0 omitidos**, compilando con destino Java 21.
+- La salida incluye avisos del entorno de Mockito/Byte Buddy y de acceso nativo de Java, pero no afectan al resultado. No se repitió la validación visual en navegador; la corrección parte de los fallos reportados por la arquitecta.
+
+### Correcciones de la arquitecta
+- La arquitecta reportó los fallos de estado, Cámara, actualización tras crear/unirse y vacíos durante su prueba en navegador; la fase 7 debe esperar autorización expresa.

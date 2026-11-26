@@ -53,7 +53,7 @@ public final class AdminService {
     public List<EventDto> events(long adminId) {
         return transactionManager.execute(daos -> {
             ServiceSupport.requireAdmin(daos, adminId);
-            return daos.events().findAll().stream().map(ServiceSupport::toDto).toList();
+            return daos.events().findAll().stream().map(event -> ServiceSupport.toDto(event, clock)).toList();
         });
     }
 

@@ -70,7 +70,7 @@ public final class EventService {
                             request.startsAt(), request.revealsAt(), request.maxPhotos(), code));
                     daos.participants().create(new Participant(saved.id(), hostId, ParticipantStatus.ACTIVO, 0,
                             LocalDateTime.now(clock)));
-                    return ServiceSupport.toDto(saved);
+                    return ServiceSupport.toDto(saved, clock);
                 });
             } catch (DuplicateKeyException duplicateCode) {
                 if (attempt == 4) {
@@ -85,6 +85,7 @@ public final class EventService {
     public List<EventDto> listMine(long userId) {
         return transactionManager.execute(daos -> {
             ServiceSupport.requireActiveUser(daos, userId);
+            LocalDateTime now = LocalDateTime.now(clock);
             List<EventDto> events = new ArrayList<>();
             daos.participants().findAll().stream()
                     .filter(participant -> participant.userId() == userId
@@ -92,7 +93,7 @@ public final class EventService {
                     .map(Participant::eventId)
                     .map(daos.events()::findById)
                     .flatMap(java.util.Optional::stream)
-                    .map(ServiceSupport::toDto)
+                    .map(event -> ServiceSupport.toDto(event, now))
                     .forEach(events::add);
             return List.copyOf(events);
         });
@@ -101,7 +102,7 @@ public final class EventService {
     public EventDto get(long userId, long eventId) {
         return transactionManager.execute(daos -> {
             ServiceSupport.requireActiveParticipant(daos, eventId, userId);
-            return ServiceSupport.toDto(ServiceSupport.requireEvent(daos, eventId));
+            return ServiceSupport.toDto(ServiceSupport.requireEvent(daos, eventId), clock);
         });
     }
 
@@ -136,7 +137,7 @@ public final class EventService {
                 }
                 daos.participants().create(new Participant(event.id(), userId, ParticipantStatus.ACTIVO, 0,
                         LocalDateTime.now(clock)));
-                return ServiceSupport.toDto(event);
+                return ServiceSupport.toDto(event, clock);
             });
         } catch (DuplicateKeyException duplicateJoin) {
             throw new ServiceException(409, "ALREADY_PARTICIPATING", "Ya participas en este evento.");
@@ -169,7 +170,7 @@ public final class EventService {
             }
             Event updated = new Event(event.id(), typeId, event.hostId(), name, startsAt, revealsAt, maxPhotos,
                     event.invitationCode());
-            return ServiceSupport.toDto(daos.events().update(updated));
+            return ServiceSupport.toDto(daos.events().update(updated), clock);
         });
     }
 

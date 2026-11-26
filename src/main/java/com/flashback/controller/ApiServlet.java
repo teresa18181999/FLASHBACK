@@ -204,12 +204,10 @@ public final class ApiServlet extends HttpServlet {
             if (state != null && !List.of("all", "active", "revealed").contains(state)) {
                 throw invalidInput("El filtro state debe ser all, active o revealed.");
             }
-            LocalDateTime now = LocalDateTime.now(clock);
             if ("active".equals(state)) {
-                events = events.stream().filter(event -> !now.isBefore(event.startsAt())
-                        && now.isBefore(event.revealsAt())).toList();
+                events = events.stream().filter(EventDto::inProgress).toList();
             } else if ("revealed".equals(state)) {
-                events = events.stream().filter(event -> !now.isBefore(event.revealsAt())).toList();
+                events = events.stream().filter(EventDto::revealed).toList();
             }
             ApiJson.write(response, 200, events);
             return true;

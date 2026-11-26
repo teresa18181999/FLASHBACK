@@ -9,6 +9,8 @@ public record EventDto(
         String name,
         LocalDateTime startsAt,
         LocalDateTime revealsAt,
-        int maxPhotos
+        int maxPhotos,
+        boolean inProgress,
+        boolean revealed
 ) {
 }

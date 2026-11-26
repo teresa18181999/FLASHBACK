@@ -172,6 +172,35 @@ class ApiControllerTest {
     }
 
     @Test
+    void activeEventsEndpointUsesUtcStateAndExcludesExpelledParticipants() throws Exception {
+        Fixture fixture = new Fixture();
+        when(fixture.users.findById(1L)).thenReturn(Optional.of(fixture.user(1, UserRole.USUARIO, false)));
+        when(fixture.participants.findAll()).thenReturn(java.util.List.of(
+                new Participant(100, 1, ParticipantStatus.ACTIVO, 0, NOW.minusDays(1)),
+                new Participant(101, 1, ParticipantStatus.EXPULSADO, 0, NOW.minusDays(1)),
+                new Participant(102, 1, ParticipantStatus.ACTIVO, 0, NOW.minusDays(1))));
+        when(fixture.events.findById(100L)).thenReturn(Optional.of(new Event(100, 1, 1, "En curso",
+                NOW.minusHours(1), NOW.plusHours(1), 10, "ACTIVE1")));
+        when(fixture.events.findById(101L)).thenReturn(Optional.of(new Event(101, 1, 1, "Expulsado",
+                NOW.minusHours(1), NOW.plusHours(1), 10, "EXPEL01")));
+        when(fixture.events.findById(102L)).thenReturn(Optional.of(new Event(102, 1, 1, "Futuro",
+                NOW.plusHours(1), NOW.plusHours(2), 10, "FUTURE1")));
+        HttpServletRequest request = fixture.request("GET", "/events", null);
+        when(request.getParameter("state")).thenReturn("active");
+        when(request.getAttribute(AuthenticationFilter.CURRENT_USER_ATTRIBUTE))
+                .thenReturn(fixture.userDto(1, "USUARIO"));
+        HttpServletResponse response = fixture.response();
+
+        fixture.servlet.service(request, response);
+
+        JsonNode body = ApiJson.mapper().readTree(fixture.responseBody());
+        assertEquals(1, body.size());
+        assertEquals(100L, body.get(0).get("id").longValue());
+        assertEquals(true, body.get(0).get("inProgress").booleanValue());
+        assertEquals(false, body.get(0).get("revealed").booleanValue());
+    }
+
+    @Test
     void loginRenewsAnExistingSessionBeforeStoringUserId() throws Exception {
         Fixture fixture = new Fixture();
         String passwordHash = org.mindrot.jbcrypt.BCrypt.hashpw("Password123", org.mindrot.jbcrypt.BCrypt.gensalt(4));
