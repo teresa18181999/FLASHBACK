@@ -1,12 +1,15 @@
 package com.flashback.service;
 
 import com.flashback.dto.AdminStatsDto;
+import com.flashback.dto.AdminEventDto;
+import com.flashback.dto.AdminReportDto;
 import com.flashback.dto.EventDto;
 import com.flashback.dto.PhotoContentDto;
 import com.flashback.dto.ReportDto;
 import com.flashback.dto.UserDto;
 import com.flashback.model.Event;
 import com.flashback.model.Photo;
+import com.flashback.model.ParticipantStatus;
 import com.flashback.model.Report;
 import com.flashback.model.ReportStatus;
 import com.flashback.model.User;
@@ -16,6 +19,7 @@ import com.flashback.storage.PhotoStorage;
 
 import java.io.IOException;
 import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -39,7 +43,9 @@ public final class AdminService {
             List<Event> events = daos.events().findAll();
             long photoCount = events.stream().mapToLong(event -> daos.photos().findByEventId(event.id()).size()).sum();
             long pendingReports = daos.reports().findByStatus(ReportStatus.PENDIENTE).size();
-            return new AdminStatsDto(daos.users().findAll().size(), events.size(), photoCount, pendingReports);
+            LocalDateTime now = LocalDateTime.now(clock);
+            long activeEvents = events.stream().filter(event -> ServiceSupport.toDto(event, now).inProgress()).count();
+            return new AdminStatsDto(daos.users().findAll().size(), events.size(), photoCount, pendingReports, activeEvents);
         });
     }
 
@@ -50,10 +56,20 @@ public final class AdminService {
         });
     }
 
-    public List<EventDto> events(long adminId) {
+    public List<AdminEventDto> events(long adminId) {
         return transactionManager.execute(daos -> {
             ServiceSupport.requireAdmin(daos, adminId);
-            return daos.events().findAll().stream().map(event -> ServiceSupport.toDto(event, clock)).toList();
+            LocalDateTime now = LocalDateTime.now(clock);
+            return daos.events().findAll().stream().map(event -> {
+                EventDto dto = ServiceSupport.toDto(event, now);
+                String typeName = daos.eventTypes().findById(event.typeId()).orElseThrow().name();
+                String hostName = ServiceSupport.requireUser(daos, event.hostId()).name();
+                long participantCount = daos.participants().findByEventId(event.id()).stream()
+                        .filter(participant -> participant.status() == ParticipantStatus.ACTIVO).count();
+                return new AdminEventDto(dto.id(), dto.typeId(), dto.hostId(), dto.name(), dto.startsAt(),
+                        dto.revealsAt(), dto.maxPhotos(), dto.inProgress(), dto.revealed(), typeName, hostName,
+                        participantCount);
+            }).toList();
         });
     }
 
@@ -100,11 +116,19 @@ public final class AdminService {
         deleteFiles(paths);
     }
 
-    public List<ReportDto> reports(long adminId, ReportStatus status) {
+    public List<AdminReportDto> reports(long adminId, ReportStatus status) {
         return transactionManager.execute(daos -> {
             ServiceSupport.requireAdmin(daos, adminId);
             List<Report> reports = status == null ? daos.reports().findAll() : daos.reports().findByStatus(status);
-            return reports.stream().map(ServiceSupport::toDto).toList();
+            LocalDateTime now = LocalDateTime.now(clock);
+            return reports.stream().map(report -> {
+                Photo photo = daos.photos().findById(report.photoId()).orElseThrow();
+                Event event = ServiceSupport.requireEvent(daos, photo.eventId());
+                User author = ServiceSupport.requireUser(daos, photo.userId());
+                return new AdminReportDto(report.id(), report.photoId(), report.userId(), report.reason(),
+                        report.status().name(), report.createdAt(), author.id(), author.name(), event.name(),
+                        !now.isBefore(event.revealsAt()), photo.withdrawn());
+            }).toList();
         });
     }
 

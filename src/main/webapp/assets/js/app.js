@@ -40,7 +40,8 @@
         cameraChallengeId: '',
         permissionCamera: true,
         permissionNotifications: false,
-        winningPhotos: []
+        winningPhotos: [],
+        adminFilter: 'all', adminReportFilter: 'PENDIENTE', adminSearch: '', adminPage: 0
     };
 
     class ApiError extends Error {
@@ -202,6 +203,11 @@
     function renderShell() {
         const name = state.user?.name || 'Flashback';
         const email = state.user?.email || '';
+        if (state.user?.role === 'ADMIN') {
+            const links = `${navItem('admin', 'home', 'Panel')}${navItem('admin-users', 'profile', 'Usuarios')}${navItem('admin-events', 'events', 'Eventos')}${navItem('admin-reports', 'events', 'Reportes')}`;
+            root.innerHTML = `<div class="app-shell admin-shell"><aside class="sidebar" aria-label="Administración"><div class="sidebar-brand"><div class="brand-lockup">${brandMark()}<span class="brand-word">flashback</span><span class="admin-badge">ADMIN</span></div></div><nav class="sidebar-nav">${links}</nav><div class="sidebar-bottom"><div class="sidebar-user">${userAvatar(name)}<div class="sidebar-user-copy"><strong>${escapeHtml(name)}</strong><span>${escapeHtml(email)}</span></div><button class="icon-button" type="button" data-action="logout" aria-label="Cerrar sesión">${iconSvg('logout')}</button></div></div></aside><main class="app-main"><section id="view-content" class="view-content" aria-live="polite"></section></main><nav class="mobile-nav" aria-label="Administración">${links}</nav></div>`;
+            return;
+        }
         root.innerHTML = `
             <div class="app-shell">
                 <aside class="sidebar" aria-label="Navegación principal">
@@ -397,6 +403,63 @@
         const navigation = navigationVersion;
         const version = loadVersions[name] = (loadVersions[name] || 0) + 1;
         return () => navigation === navigationVersion && loadVersions[name] === version && Boolean(state.user);
+    }
+
+    function adminButton(label, operation, id) {
+        return `<button type="button" class="button button-secondary button-small" data-action="admin-confirm" data-operation="${operation}" data-id="${Number(id)}">${label}</button>`;
+    }
+
+    function adminReports(reports) {
+        if (!reports.length) return '<p class="muted">No hay reportes en esta sección.</p>';
+        return reports.map(report => `<article class="admin-row">${report.photoRevealed === true && report.photoWithdrawn === false ? `<img class="admin-report-photo" src="${API}/photos/${Number(report.photoId)}/content" alt="Foto reportada #${Number(report.photoId)}" loading="lazy">` : '<span class="admin-report-photo admin-photo-placeholder">Sin imagen</span>'}<div><strong>Foto #${Number(report.photoId)}</strong><p>${escapeHtml(report.reason)}</p><p>Autor: ${escapeHtml(report.authorName || 'Desconocido')} · Evento: ${escapeHtml(report.eventName || 'Desconocido')}</p><small>${escapeHtml(report.status)} · ${escapeHtml(relativeTime(report.createdAt))} · Reportado por usuario #${Number(report.userId)}</small></div>${report.status === 'PENDIENTE' ? `<div class="admin-actions">${adminButton('Eliminar foto', 'delete-photo', report.photoId)}${Number.isSafeInteger(Number(report.authorId)) && Number(report.authorId) > 0 && Number(report.authorId) !== Number(state.user.id) ? adminButton('Bloquear autor', 'block', report.authorId) : ''}${adminButton('Ignorar', 'ignore-report', report.id)}</div>` : ''}</article>`).join('');
+    }
+
+    function adminEvents(events) {
+        if (!events.length) return '<p class="muted">No hay eventos.</p>';
+        return events.map(event => `<article class="admin-row"><div><strong>${escapeHtml(event.name)}</strong><p>${escapeHtml(event.typeName || 'Sin tipo')} · Anfitrión: ${escapeHtml(event.hostName || 'Desconocido')} · ${Number(event.participantCount) || 0} participantes · ${escapeHtml(dateTimeLabel(event.startsAt))}</p></div><span class="admin-badge">${event.revealed ? 'REVELADO' : event.inProgress ? 'EN CURSO' : 'PRÓXIMO'}</span></article>`).join('');
+    }
+
+    async function loadAdmin() {
+        if (state.user?.role !== 'ADMIN') return;
+        const current = currentLoad('admin');
+        const view = state.view;
+        showLoading('Cargando administración…');
+        try {
+            let markup = '';
+            if (view === 'admin') {
+                const [stats, events, reports] = await Promise.all([request('/admin/stats'), request('/admin/events'), request('/admin/reports?state=PENDIENTE')]);
+                if (!current()) return;
+                const recentEvents = [...events].sort((a, b) => (apiDate(b.startsAt)?.getTime() || 0) - (apiDate(a.startsAt)?.getTime() || 0));
+                markup = `<span class="eyebrow">ADMINISTRACIÓN</span><h1>Panel de control</h1><div class="admin-stats">${[['Usuarios', stats.users], ['Eventos', stats.events], ['Eventos activos', stats.activeEvents], ['Fotos', stats.photos], ['Reportes pendientes', stats.pendingReports]].map(([label, count]) => `<div class="admin-card"><span class="eyebrow">${label}</span><strong>${Number(count) || 0}</strong></div>`).join('')}</div><div class="admin-dashboard"><section class="admin-card"><div class="admin-heading"><h2>Eventos recientes</h2><button class="text-button" data-nav="admin-events">Ver todos</button></div>${adminEvents(recentEvents.slice(0, 5))}</section><section class="admin-card"><div class="admin-heading"><h2>Reportes pendientes</h2><button class="text-button" data-nav="admin-reports">Ver todos</button></div>${adminReports(reports.slice(0, 3))}</section></div>`;
+            } else if (view === 'admin-events') {
+                const events = await request('/admin/events');
+                if (!current()) return;
+                markup = `<span class="eyebrow">GESTIÓN</span><h1>Eventos</h1><section class="admin-card">${adminEvents(events)}</section>`;
+            } else if (view === 'admin-reports') {
+                const reports = await request('/admin/reports');
+                if (!current()) return;
+                const pending = state.adminReportFilter === 'PENDIENTE';
+                markup = `<span class="eyebrow">MODERACIÓN</span><h1>Reportes</h1><div class="admin-filters"><button class="button ${pending ? '' : 'button-secondary'} button-small" data-action="admin-report-filter" data-filter="PENDIENTE">Pendientes</button><button class="button ${!pending ? '' : 'button-secondary'} button-small" data-action="admin-report-filter" data-filter="RESUELTO">Resueltos e ignorados</button></div><section class="admin-card">${adminReports(reports.filter(report => pending ? report.status === 'PENDIENTE' : report.status !== 'PENDIENTE'))}</section>`;
+            } else {
+                const all = [];
+                let page = 0, result;
+                do {
+                    result = await request(`/admin/users?search=${encodeURIComponent(state.adminSearch)}&page=${page++}&size=100`);
+                    if (!current()) return;
+                    if (!Array.isArray(result.items)) throw new Error('Respuesta de usuarios no válida.');
+                    all.push(...result.items);
+                } while (all.length < result.total && result.items.length);
+                const filtered = all.filter(user => state.adminFilter === 'all' || (state.adminFilter === 'active' && !user.blocked) || (state.adminFilter === 'blocked' && user.blocked) || (state.adminFilter === 'admins' && user.role === 'ADMIN'));
+                const pages = Math.max(1, Math.ceil(filtered.length / 10));
+                state.adminPage = Math.min(state.adminPage, pages - 1);
+                const rows = filtered.slice(state.adminPage * 10, state.adminPage * 10 + 10);
+                markup = `<div class="admin-heading"><div><span class="eyebrow">GESTIÓN</span><h1>Usuarios</h1></div><button class="button button-secondary button-small" data-action="coming-soon">Exportar CSV · Próximamente</button></div><form class="admin-search" data-form="admin-search"><label for="admin-search">Buscar por nombre o email</label><input id="admin-search" name="search" value="${escapeHtml(state.adminSearch)}"><button class="button button-small">Buscar</button></form><div class="admin-filters">${[['all', 'Todos'], ['active', 'Activos'], ['blocked', 'Bloqueados'], ['admins', 'Administradores']].map(([key, label]) => `<button class="button ${state.adminFilter === key ? '' : 'button-secondary'} button-small" data-action="admin-filter" data-filter="${key}">${label}</button>`).join('')}</div><section class="admin-card">${rows.length ? rows.map(user => `<article class="admin-row"><div class="admin-user">${userAvatar(user.name)}<div><strong>${escapeHtml(user.name)}</strong><p>${escapeHtml(user.email)}</p><small>${escapeHtml(user.role)} · ${user.blocked ? 'BLOQUEADO' : 'ACTIVO'} · Alta ${escapeHtml(dateTimeLabel(user.createdAt))}</small></div></div>${Number(user.id) !== Number(state.user.id) ? `<div class="admin-actions">${adminButton(user.blocked ? 'Desbloquear' : 'Bloquear', user.blocked ? 'unblock' : 'block', user.id)}${adminButton('Eliminar', 'delete-user', user.id)}</div>` : ''}</article>`).join('') : '<p class="muted">No hay usuarios que coincidan.</p>'}<div class="admin-pagination"><span>${filtered.length} usuarios · Página ${state.adminPage + 1} de ${pages}</span><button class="button button-secondary button-small" data-action="admin-page" data-page="${state.adminPage - 1}" ${state.adminPage === 0 ? 'disabled' : ''}>Anterior</button><button class="button button-secondary button-small" data-action="admin-page" data-page="${state.adminPage + 1}" ${state.adminPage + 1 >= pages ? 'disabled' : ''}>Siguiente</button></div></section>`;
+            }
+            setView(`<section class="admin-page">${markup}</section>`);
+        } catch (error) {
+            if (!current()) return;
+            setView(`<div class="events-empty"><h2>No pudimos cargar administración</h2><p>${escapeHtml(error.message)}</p><button class="button" data-action="admin-retry">Intentar de nuevo</button></div>`);
+        }
     }
 
     async function loadDashboard() {
@@ -1168,6 +1231,21 @@
         if (submit) { submit.disabled = true; submit.dataset.originalText = submit.textContent; submit.textContent = 'Un momento…'; }
         if (errorTarget) errorTarget.textContent = '';
         try {
+            if (formName === 'admin-confirm') {
+                if (state.user?.role !== 'ADMIN') return;
+                const id = Number(values.id);
+                if (!Number.isSafeInteger(id) || id < 1) return;
+                if (['block', 'unblock', 'delete-user'].includes(values.operation) && id === Number(state.user.id)) return;
+                if (values.operation === 'block' || values.operation === 'unblock') await request(`/admin/users/${id}/status`, { method: 'PATCH', body: { blocked: values.operation === 'block' } });
+                else if (values.operation === 'delete-user') await request(`/admin/users/${id}`, { method: 'DELETE' });
+                else if (values.operation === 'delete-photo') await request(`/admin/photos/${id}`, { method: 'DELETE' });
+                else if (values.operation === 'ignore-report') await request(`/admin/reports/${id}`, { method: 'PATCH', body: { status: 'IGNORADO' } });
+                else return;
+                modal.close();
+                showToast('Acción completada.', 'success');
+                await loadAdmin();
+                return;
+            }
             if (formName === 'login' || formName === 'register') {
                 if (!form.reportValidity()) return;
                 const registering = formName === 'register';
@@ -1299,14 +1377,17 @@
     }
 
     function defaultViewForRole(role) {
-        if (role === 'ADMIN') {
-            // Sustituir por el panel ADMIN cuando exista en la fase 7.
-            return 'home';
-        }
-        return 'home';
+        return role === 'ADMIN' ? 'admin' : 'home';
     }
 
     async function enterAfterLogin(fromRegistration = false, restoreRoute = false) {
+        if (state.user?.role === 'ADMIN') {
+            const route = window.history.state?.flashback?.view;
+            const query = new URLSearchParams(window.location.search).get('view');
+            const allowed = ['admin', 'admin-users', 'admin-events', 'admin-reports'];
+            navigate(restoreRoute && route === query && allowed.includes(route) ? route : 'admin', null, 'replace');
+            return;
+        }
         const progress = onboardingProgress();
         if (fromRegistration && !progress?.complete) {
             state.onboardingStep = 0;
@@ -1372,6 +1453,9 @@
     }
 
     function navigate(view, eventId = null, historyMode = 'push') {
+        const adminViews = ['admin', 'admin-users', 'admin-events', 'admin-reports'];
+        if (state.user?.role === 'ADMIN' && !adminViews.includes(view)) { view = 'admin'; historyMode = 'replace'; }
+        if (state.user?.role !== 'ADMIN' && adminViews.includes(view)) { view = 'home'; historyMode = 'replace'; }
         navigationVersion++;
         stopCamera();
         stopQrScanner();
@@ -1385,14 +1469,15 @@
             url.searchParams.delete('invite');
             url.searchParams.delete('view');
             if (view === 'event' && state.eventId) url.searchParams.set('event', state.eventId);
-            else if (['events', 'camera', 'profile', 'profile-edit', 'account-privacy', 'change-password', 'winners', 'join'].includes(view)) url.searchParams.set('view', view);
+            else if (['events', 'camera', 'profile', 'profile-edit', 'account-privacy', 'change-password', 'winners', 'join', ...adminViews].includes(view)) url.searchParams.set('view', view);
             const previousDepth = window.history.state?.flashback?.depth || 0;
             const entry = { flashback: { view, eventId: state.eventId, depth: previousDepth + (historyMode === 'push' ? 1 : 0) } };
             const method = historyMode === 'replace' ? 'replaceState' : 'pushState';
             window.history[method](entry, '', `${url.pathname}${url.search}${url.hash}`);
         }
         renderShell();
-        if (view === 'home') loadDashboard();
+        if (adminViews.includes(view)) loadAdmin();
+        else if (view === 'home') loadDashboard();
         else if (view === 'events') loadEventsPage();
         else if (view === 'event' && state.eventId) loadEventDetail(state.eventId);
         else if (view === 'camera') loadCameraLanding(historyMode !== 'none');
@@ -1441,6 +1526,19 @@
         if (action === 'logout') {
             try { await request('/auth/logout', { method: 'POST', keepSession: true }); } catch (_error) { /* Invalida el estado local aunque la red falle. */ }
             renderAuth();
+            return;
+        }
+        if (action === 'admin-retry') { await loadAdmin(); return; }
+        if (action === 'admin-filter') { state.adminFilter = element.dataset.filter; state.adminPage = 0; await loadAdmin(); return; }
+        if (action === 'admin-report-filter') { state.adminReportFilter = element.dataset.filter; await loadAdmin(); return; }
+        if (action === 'admin-page') { state.adminPage = Math.max(0, Number(element.dataset.page) || 0); await loadAdmin(); return; }
+        if (action === 'admin-confirm' && state.user?.role === 'ADMIN') {
+            const operation = element.dataset.operation;
+            const labels = { block: 'Bloquear usuario', unblock: 'Desbloquear usuario', 'delete-user': 'Eliminar usuario', 'delete-photo': 'Eliminar foto', 'ignore-report': 'Ignorar reporte' };
+            const id = Number(element.dataset.id);
+            if (!labels[operation] || !Number.isSafeInteger(id) || id < 1) return;
+            if (['block', 'unblock', 'delete-user'].includes(operation) && id === Number(state.user.id)) return;
+            openModal(labels[operation], '¿Confirmas esta acción?', `<input type="hidden" name="operation" value="${operation}"><input type="hidden" name="id" value="${id}">`, labels[operation], 'admin-confirm');
             return;
         }
         if (action === 'open-create') { openCreateEvent(); return; }
@@ -1554,6 +1652,9 @@
         });
         modal.addEventListener('close', () => { stopQrScanner(); modalContent.replaceChildren(); });
 
+        root.addEventListener('error', event => {
+            if (event.target.matches?.('.admin-report-photo')) event.target.hidden = true;
+        }, true);
         root.addEventListener('click', event => {
             const nav = event.target.closest('[data-nav]');
             if (nav) {
@@ -1583,6 +1684,7 @@
             const form = event.target.closest('form[data-form]');
             if (!form) return;
             event.preventDefault();
+            if (form.dataset.form === 'admin-search') { state.adminSearch = String(new FormData(form).get('search') || '').trim(); state.adminPage = 0; loadAdmin(); return; }
             handleFormSubmit(form);
         });
         root.addEventListener('change', event => {

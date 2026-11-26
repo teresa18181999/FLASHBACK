@@ -8,7 +8,8 @@ function browser(url = 'https://example.test/flashback/', authenticated = true, 
     const listeners = {};
     const view = { innerHTML: '' };
     const root = { innerHTML: '', addEventListener(name, fn) { listeners[`root:${name}`] = fn; }, querySelector(selector) { return selector === '#view-content' ? view : null; } };
-    const modal = { addEventListener() {}, close() {}, open: false };
+    const modal = { addEventListener() {}, close() { this.open = false; }, showModal() { this.open = true; }, open: false };
+    const modalContent = {};
     const location = new URL(url);
     const entries = [{ url: location.href, state: initialState }];
     let index = 0;
@@ -28,7 +29,7 @@ function browser(url = 'https://example.test/flashback/', authenticated = true, 
         FlashbackJoinGuard: { create: () => ({ run: async (_id, _code, fn) => ({ started: true, value: await fn() }) }) },
         localStorage, setTimeout() {}, setInterval() {}, cancelAnimationFrame() {}
     };
-    const document = { getElementById(id) { return id === 'app' ? root : id === 'modal' ? modal : id === 'modal-content' ? {} : { append() {}, replaceChildren() {} }; }, createElement: () => ({ setAttribute() {} }) };
+    const document = { getElementById(id) { return id === 'app' ? root : id === 'modal' ? modal : id === 'modal-content' ? modalContent : { append() {}, replaceChildren() {} }; }, createElement: () => ({ setAttribute() {}, classList: { add() {} } }) };
     const fetch = async (url, options) => {
         calls.push({ url, options });
         if (intercept) { const result = await intercept(url); if (result) return result; }
@@ -41,12 +42,64 @@ function browser(url = 'https://example.test/flashback/', authenticated = true, 
         return { ok: true, status: 200, json: async () => payload };
     };
     const source = fs.readFileSync(path.join(__dirname, '../../main/webapp/assets/js/app.js'), 'utf8')
-        .replace('    initialize();', '    window.testApp = { state, navigate, initialize, enterAfterLogin, handleAction };');
-    vm.runInNewContext(source, { window, document, fetch, URL, URLSearchParams, Headers, localStorage, navigator: {}, clearInterval() {}, FormData, console });
-    return { window, root, view, calls, listeners, entries, app: window.testApp };
+        .replace('    initialize();', '    window.testApp = { state, navigate, initialize, enterAfterLogin, handleAction, handleFormSubmit };');
+    class TestFormData { constructor(form) { this.values = form.values; } entries() { return Object.entries(this.values); } }
+    vm.runInNewContext(source, { window, document, fetch, URL, URLSearchParams, Headers, localStorage, navigator: {}, clearInterval() {}, FormData: TestFormData, console });
+    return { window, root, view, calls, listeners, entries, modal, modalContent, app: window.testApp };
 }
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
+
+test('panel muestra estadísticas y eventos recientes ordenados con sus datos', async () => {
+    const response = payload => ({ ok: true, json: async () => payload });
+    const events = Array.from({ length: 6 }, (_, i) => ({ id: i + 1, name: `Evento ${i + 1}`, startsAt: `2025-01-0${i + 1}T12:00:00Z`, typeName: '<Fiesta>', hostName: '<Ana>', participantCount: 3, inProgress: true }));
+    const b = browser(undefined, false, false, url => url.endsWith('/admin/stats') ? response({ activeEvents: 7 }) : url.endsWith('/admin/events') ? response(events) : url.includes('/admin/reports') ? response([]) : null);
+    await b.app.initialize();
+    b.app.state.user = { id: 1, role: 'ADMIN' };
+    b.app.navigate('admin');
+    await settle();
+    assert.match(b.view.innerHTML, /Eventos activos<\/span><strong>7/);
+    assert.ok(b.view.innerHTML.indexOf('Evento 6') < b.view.innerHTML.indexOf('Evento 5'));
+    assert.doesNotMatch(b.view.innerHTML, /Evento 1</);
+    assert.match(b.view.innerHTML, /&lt;Fiesta&gt;/);
+    assert.match(b.view.innerHTML, /&lt;Ana&gt;/);
+    assert.match(b.view.innerHTML, /3 participantes/);
+    assert.match(b.view.innerHTML, /EN CURSO/);
+});
+
+test('reportes protegen fotos y autor propio, filtran y confirman bloqueo', async () => {
+    const reports = [
+        { id: 1, photoId: 11, authorId: 2, authorName: '<Autor>', eventName: '<Evento>', photoRevealed: true, photoWithdrawn: false, status: 'PENDIENTE' },
+        { id: 2, photoId: 12, authorId: 1, photoRevealed: false, photoWithdrawn: false, status: 'PENDIENTE' },
+        { id: 3, photoId: 13, authorId: 3, photoRevealed: true, photoWithdrawn: true, status: 'PENDIENTE' },
+        { id: 4, photoId: 14, authorId: 4, status: 'RESUELTO' }
+    ];
+    const b = browser(undefined, false, false, url => url.endsWith('/admin/reports') ? { ok: true, json: async () => reports } : null);
+    await b.app.initialize();
+    b.app.state.user = { id: 1, role: 'ADMIN' };
+    b.app.navigate('admin-reports');
+    await settle();
+    assert.match(b.view.innerHTML, /photos\/11\/content/);
+    assert.doesNotMatch(b.view.innerHTML, /photos\/(12|13|14)\/content/);
+    assert.match(b.view.innerHTML, /&lt;Autor&gt;/);
+    assert.match(b.view.innerHTML, /&lt;Evento&gt;/);
+    assert.match(b.view.innerHTML, /Sin imagen/);
+    assert.match(b.view.innerHTML, /data-operation="block" data-id="2"/);
+    assert.doesNotMatch(b.view.innerHTML, /data-operation="block" data-id="1"/);
+    await b.app.handleAction('admin-confirm', { dataset: { operation: 'block', id: '2' } });
+    assert.match(b.modalContent.innerHTML, /Bloquear usuario/);
+    assert.equal(b.calls.some(c => c.url.endsWith('/admin/users/2/status')), false);
+    await b.app.handleFormSubmit({ dataset: { form: 'admin-confirm' }, values: { operation: 'block', id: '2' }, querySelector: () => null });
+    const call = b.calls.find(c => c.url.endsWith('/admin/users/2/status'));
+    assert.equal(call.options.method, 'PATCH');
+    assert.deepEqual(JSON.parse(call.options.body), { blocked: true });
+    await b.app.handleFormSubmit({ dataset: { form: 'admin-confirm' }, values: { operation: 'block', id: '1' }, querySelector: () => null });
+    assert.equal(b.calls.some(c => c.url.endsWith('/admin/users/1/status')), false);
+    await b.app.handleAction('admin-report-filter', { dataset: { filter: 'RESUELTO' } });
+    assert.match(b.view.innerHTML, /Foto #14/);
+    assert.doesNotMatch(b.view.innerHTML, /Foto #11/);
+    assert.doesNotMatch(b.view.innerHTML, /photos\/14\/content/);
+});
 
 test('login normal ignora una ruta previa y abre Inicio', async () => {
     for (const query of ['?event=42', '?view=profile']) {
@@ -59,17 +112,57 @@ test('login normal ignora una ruta previa y abre Inicio', async () => {
     }
 });
 
-test('login normal ignora onboarding incompleto también para ADMIN', async () => {
+test('login normal ignora onboarding incompleto y abre la vista del rol', async () => {
     for (const role of ['USER', 'ADMIN']) {
         const b = browser('https://example.test/flashback/?view=profile', false);
         b.window.localStorage.setItem('flashback-onboarding:1', JSON.stringify({ complete: false, step: 2 }));
         await b.app.initialize();
         b.app.state.user = { id: 1, name: 'Ana', role };
         await b.app.enterAfterLogin();
-        assert.equal(b.app.state.view, 'home');
-        assert.equal(b.window.location.search, '');
+        assert.equal(b.app.state.view, role === 'ADMIN' ? 'admin' : 'home');
+        assert.equal(b.window.location.search, role === 'ADMIN' ? '?view=admin' : '');
         assert.equal(b.window.localStorage.getItem('flashback-onboarding:1'), '{"complete":false,"step":2}');
     }
+});
+
+test('rutas de administración están restringidas por rol y conservan historial', async () => {
+    const b = browser(undefined, false);
+    await b.app.initialize();
+    b.app.state.user = { id: 1, name: 'Admin', role: 'ADMIN' };
+    await b.app.enterAfterLogin();
+    b.app.navigate('admin-users');
+    b.app.navigate('admin-reports');
+    b.window.history.back();
+    assert.equal(b.app.state.view, 'admin-users');
+    b.app.navigate('profile');
+    assert.equal(b.app.state.view, 'admin');
+    b.app.state.user = { id: 2, role: 'USER' };
+    b.app.navigate('admin-reports');
+    assert.equal(b.app.state.view, 'home');
+});
+
+test('administración muestra usuarios y reportes escapados y gestiona errores', async () => {
+    const response = payload => ({ ok: true, status: 200, json: async () => payload });
+    const b = browser(undefined, false, false, url => {
+        if (url.includes('/admin/users?')) return response({ items: [{ id: 2, name: '<Ana>', email: 'a@test', role: 'USER', blocked: true }], total: 1 });
+        if (url.endsWith('/admin/reports')) return response([{ id: 4, photoId: 5, userId: 2, reason: '<motivo>', status: 'PENDIENTE' }]);
+        if (url.endsWith('/admin/events')) return { ok: false, status: 500, json: async () => ({ message: 'Error de carga' }) };
+        return null;
+    });
+    await b.app.initialize();
+    b.app.state.user = { id: 1, role: 'ADMIN' };
+    b.app.navigate('admin-users');
+    await settle();
+    assert.match(b.view.innerHTML, /&lt;Ana&gt;/);
+    assert.match(b.view.innerHTML, /Desbloquear/);
+    b.app.navigate('admin-reports');
+    await settle();
+    assert.match(b.view.innerHTML, /&lt;motivo&gt;/);
+    assert.match(b.view.innerHTML, /Eliminar foto/);
+    b.app.navigate('admin-events');
+    await settle();
+    assert.match(b.view.innerHTML, /Error de carga/);
+    assert.match(b.view.innerHTML, /Intentar de nuevo/);
 });
 
 test('recarga autenticada ignora onboarding incompleto antiguo', async () => {
@@ -136,13 +229,13 @@ test('una ruta concreta abierta en una pestaña nueva comienza en Inicio', async
     assert.equal(b.window.location.search, '');
 });
 
-test('ADMIN entra en Inicio mientras no exista el panel', async () => {
+test('ADMIN entra en el panel', async () => {
     const b = browser('https://example.test/flashback/?view=admin', false);
     await b.app.initialize();
     b.app.state.user = { id: 1, name: 'Ana', role: 'ADMIN' };
     await b.app.enterAfterLogin();
-    assert.equal(b.app.state.view, 'home');
-    assert.equal(b.window.location.search, '');
+    assert.equal(b.app.state.view, 'admin');
+    assert.equal(b.window.location.search, '?view=admin');
 });
 
 test('login con invitación explícita se une al evento', async () => {

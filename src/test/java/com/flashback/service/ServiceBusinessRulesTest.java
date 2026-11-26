@@ -16,11 +16,14 @@ import com.flashback.model.Participant;
 import com.flashback.model.ParticipantId;
 import com.flashback.model.ParticipantStatus;
 import com.flashback.model.Photo;
+import com.flashback.model.Report;
+import com.flashback.model.ReportStatus;
 import com.flashback.model.User;
 import com.flashback.model.UserRole;
 import com.flashback.model.Vote;
 import com.flashback.model.VoteId;
 import com.flashback.storage.PhotoStorage;
+import com.flashback.storage.PhotoContent;
 import com.flashback.storage.StoredPhoto;
 import org.junit.jupiter.api.Test;
 
@@ -99,6 +102,75 @@ class ServiceBusinessRulesTest {
         assertEquals(403, error.httpStatus());
         assertEquals("PHOTOS_NOT_REVEALED", error.code());
         verify(storage, never()).read(any());
+    }
+
+    @Test
+    void administratorCannotReadOrRemoveReportedPhotoBeforeReveal() throws Exception {
+        Fixture fixture = new Fixture();
+        User admin = new User(3, "Admin", "admin@example.com", "unused", null, UserRole.ADMIN, false,
+                true, true, NOW.minusDays(1));
+        when(fixture.users.findById(3L)).thenReturn(Optional.of(admin));
+        when(fixture.photos.findById(501L)).thenReturn(Optional.of(
+                new Photo(501, 100, 2, null, 1, "private/hidden.jpg", NOW.minusHours(1), false)));
+        when(fixture.events.findById(100L)).thenReturn(Optional.of(fixture.activeEvent));
+        when(fixture.reports.findAll()).thenReturn(List.of(
+                new Report(1, 501, 2, "reason", ReportStatus.PENDIENTE, NOW)));
+        PhotoStorage storage = mock(PhotoStorage.class);
+        AdminService service = new AdminService(fixture.transactions, storage, CLOCK);
+
+        ServiceException readError = assertThrows(ServiceException.class, () -> service.reportedPhotoContent(3, 501));
+        ServiceException removeError = assertThrows(ServiceException.class, () -> service.removeReportedPhoto(3, 501));
+
+        assertEquals("PHOTOS_NOT_REVEALED", readError.code());
+        assertEquals(403, readError.httpStatus());
+        assertEquals("PHOTOS_NOT_REVEALED", removeError.code());
+        assertEquals(403, removeError.httpStatus());
+        verify(storage, never()).read(any());
+        verify(storage, never()).delete(any());
+        verify(fixture.photos, never()).update(any());
+    }
+
+    @Test
+    void administratorCannotReadOrRemoveUnreportedRevealedPhoto() throws Exception {
+        Fixture fixture = new Fixture();
+        User admin = new User(3, "Admin", "admin@example.com", "unused", null, UserRole.ADMIN, false,
+                true, true, NOW.minusDays(1));
+        when(fixture.users.findById(3L)).thenReturn(Optional.of(admin));
+        when(fixture.photos.findById(501L)).thenReturn(Optional.of(
+                new Photo(501, 101, 2, null, 1, "private/revealed.jpg", NOW.minusDays(1), false)));
+        when(fixture.events.findById(101L)).thenReturn(Optional.of(fixture.revealedEvent));
+        PhotoStorage storage = mock(PhotoStorage.class);
+        AdminService service = new AdminService(fixture.transactions, storage, CLOCK);
+
+        assertEquals(404, assertThrows(ServiceException.class, () -> service.reportedPhotoContent(3, 501)).httpStatus());
+        assertEquals(404, assertThrows(ServiceException.class, () -> service.removeReportedPhoto(3, 501)).httpStatus());
+        verify(storage, never()).read(any());
+        verify(storage, never()).delete(any());
+        verify(fixture.photos, never()).update(any());
+    }
+
+    @Test
+    void administratorCanModerateRevealedReportedPhotoAndResolvePendingReports() throws Exception {
+        Fixture fixture = new Fixture();
+        User admin = new User(3, "Admin", "admin@example.com", "unused", null, UserRole.ADMIN, false,
+                true, true, NOW.minusDays(1));
+        Photo photo = new Photo(501, 101, 2, null, 1, "private/revealed.jpg", NOW.minusDays(1), false);
+        Report report = new Report(1, 501, 2, "reason", ReportStatus.PENDIENTE, NOW);
+        when(fixture.users.findById(3L)).thenReturn(Optional.of(admin));
+        when(fixture.photos.findById(501L)).thenReturn(Optional.of(photo));
+        when(fixture.events.findById(101L)).thenReturn(Optional.of(fixture.revealedEvent));
+        when(fixture.reports.findAll()).thenReturn(List.of(report));
+        PhotoStorage storage = mock(PhotoStorage.class);
+        when(storage.read("private/revealed.jpg")).thenReturn(new PhotoContent("image/jpeg", new byte[]{1}));
+        AdminService service = new AdminService(fixture.transactions, storage, CLOCK);
+
+        assertEquals("image/jpeg", service.reportedPhotoContent(3, 501).contentType());
+        service.removeReportedPhoto(3, 501);
+
+        verify(fixture.photos).update(new Photo(501, 101, 2, null, 1, "private/revealed.jpg",
+                NOW.minusDays(1), true));
+        verify(fixture.reports).update(new Report(1, 501, 2, "reason", ReportStatus.RESUELTO, NOW));
+        verify(storage).delete("private/revealed.jpg");
     }
 
     @Test

@@ -35,6 +35,34 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 [hidden] { display: none !important; }
 
+/* Administración */
+.admin-badge { display: inline-block; padding: 4px 8px; border-radius: 8px; background: #ffd23f; color: #111; font-size: 10px; font-weight: 700; }
+.admin-page { max-width: 1200px; margin: 0 auto; }
+.admin-page h1 { margin: 8px 0 24px; }
+.admin-page h2 { margin: 0; font-size: 17px; }
+.admin-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+.admin-card { min-width: 0; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.admin-stats strong { display: block; margin-top: 12px; font-size: 28px; }
+.admin-dashboard { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+.admin-heading, .admin-row, .admin-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.admin-row { padding: 16px 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.admin-row p { margin: 4px 0; color: var(--muted); font-size: 13px; }
+.admin-report-photo { width: 72px; height: 72px; object-fit: cover; border-radius: 12px; }
+.admin-photo-placeholder { display: grid; place-items: center; flex: 0 0 auto; background: var(--bg); color: var(--muted); font-size: 12px; }
+.admin-row small, .admin-pagination { color: var(--muted); font-size: 12px; }
+.admin-actions, .admin-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-filters { margin: 20px 0; }
+.admin-user { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.admin-search { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.admin-search input { min-width: 200px; flex: 1; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); }
+.admin-pagination { justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; }
+@media (max-width: 800px) {
+    .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .admin-dashboard { grid-template-columns: 1fr; }
+    .admin-row { align-items: flex-start; flex-direction: column; }
+    .admin-shell .mobile-nav { grid-template-columns: repeat(4, 1fr); }
+}
+
 .app-root { min-height: 100vh; }
 .boot-state, .loading-state {
     min-height: 100vh;

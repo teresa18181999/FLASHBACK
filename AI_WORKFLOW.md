@@ -271,3 +271,15 @@
 - Las pruebas de regresión reprodujeron los fallos antes de corregirlos; las tres suites JavaScript finalizaron con 33 pruebas aprobadas.
 - ` .\mvnw.cmd -B test` con JDK 24 y destino Java 21: 56 pruebas aprobadas, sin fallos, errores ni omisiones; persisten avisos conocidos de Java y Mockito.
 - No se ha verificado en navegador real. Una pestaña duplicada puede copiar el estado de historial; no se ha iniciado la fase 7.
+
+## Fase 7 — administración
+
+### Prompt y cambios
+- La arquitecta aprobó la fase 6 y solicitó el panel, usuarios, eventos y reportes en PC, iPad y móvil, sin iniciar la fase 8.
+- El acceso y la navegación dependen del rol; ADMIN entra al panel y los intentos de acceso de usuarios normales vuelven a Inicio con aviso. Se conserva la History API.
+- El panel muestra estadísticas, eventos recientes y reportes; usuarios dispone de búsqueda, filtros, paginación y confirmaciones; eventos muestra tipo, anfitrión, participantes y estado. Reportes permite retirar fotos, ignorar y bloquear al autor. CSV queda como «Próximamente».
+- Los DTO administrativos añaden datos de eventos, autor y estado de revelado sin exponer rutas privadas. La interfaz no solicita fotos ocultas o retiradas; el servidor mantiene la protección de revelado y prohíbe el autobloqueo y la autoeliminación.
+
+### Verificación
+- ` .\mvnw.cmd -B test` con JDK 24 y destino Java 21: **63 pruebas aprobadas**, sin fallos, errores ni omisiones. Se mantienen los avisos conocidos de Java y Mockito.
+- Las suites JavaScript finalizaron con **37 pruebas aprobadas**; la compilación del IDE fue correcta. No se verificó visualmente en navegador real ni se inició la fase 8.

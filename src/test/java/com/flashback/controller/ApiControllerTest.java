@@ -14,10 +14,13 @@ import com.flashback.dto.UserDto;
 import com.flashback.filter.AdminRoleFilter;
 import com.flashback.filter.AuthenticationFilter;
 import com.flashback.model.Event;
+import com.flashback.model.EventType;
 import com.flashback.model.Participant;
 import com.flashback.model.ParticipantId;
 import com.flashback.model.ParticipantStatus;
 import com.flashback.model.Photo;
+import com.flashback.model.Report;
+import com.flashback.model.ReportStatus;
 import com.flashback.model.User;
 import com.flashback.model.UserRole;
 import com.flashback.service.AccountService;
@@ -54,6 +57,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -68,6 +72,70 @@ import static org.mockito.Mockito.when;
 class ApiControllerTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 6, 1, 12, 0);
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-06-01T12:00:00Z"), ZoneOffset.UTC);
+
+    @Test
+    void adminEventsAndStatsIncludeActiveCountsAndNames() throws Exception {
+        Fixture fixture = new Fixture();
+        when(fixture.users.findById(1L)).thenReturn(Optional.of(fixture.user(1, UserRole.ADMIN, false)));
+        when(fixture.users.findById(2L)).thenReturn(Optional.of(fixture.user(2, UserRole.USUARIO, false)));
+        Event active = new Event(100, 1, 2, "Evento", NOW, NOW.plusHours(1), 10, "SECRET");
+        Event revealed = new Event(101, 1, 2, "Terminado", NOW.minusHours(1), NOW, 10, "SECRET2");
+        Event future = new Event(102, 1, 2, "Futuro", NOW.plusHours(1), NOW.plusHours(2), 10, "SECRET3");
+        when(fixture.events.findAll()).thenReturn(List.of(active, revealed, future));
+        when(fixture.eventTypes.findById(1L)).thenReturn(Optional.of(new EventType(1, "Fiesta")));
+        when(fixture.participants.findByEventId(100L)).thenReturn(List.of(
+                new Participant(100, 2, ParticipantStatus.ACTIVO, 0, NOW),
+                new Participant(100, 3, ParticipantStatus.EXPULSADO, 0, NOW)));
+        HttpServletRequest request = fixture.request("GET", "/admin/events", null);
+        when(request.getAttribute(AuthenticationFilter.CURRENT_USER_ATTRIBUTE)).thenReturn(fixture.userDto(1, "ADMIN"));
+        HttpServletResponse response = fixture.response();
+        fixture.servlet.service(request, response);
+        JsonNode events = ApiJson.mapper().readTree(fixture.responseBody());
+        assertEquals("Fiesta", events.get(0).get("typeName").asText());
+        assertEquals("Test", events.get(0).get("hostName").asText());
+        assertEquals(1, events.get(0).get("participantCount").asInt());
+        assertEquals(true, events.get(0).get("inProgress").asBoolean());
+        assertEquals(true, events.get(1).get("revealed").asBoolean());
+        assertFalse(events.get(0).has("invitationCode"));
+
+        request = fixture.request("GET", "/admin/stats", null);
+        when(request.getAttribute(AuthenticationFilter.CURRENT_USER_ATTRIBUTE)).thenReturn(fixture.userDto(1, "ADMIN"));
+        response = fixture.response();
+        fixture.servlet.service(request, response);
+        JsonNode stats = ApiJson.mapper().readTree(fixture.responseBody());
+        assertEquals(3, stats.get("events").asInt());
+        assertEquals(1, stats.get("activeEvents").asInt());
+    }
+
+    @Test
+    void adminReportsExposePhotoAuthorAndRevealStateWithoutPrivateContent() throws Exception {
+        Fixture fixture = new Fixture();
+        when(fixture.users.findById(1L)).thenReturn(Optional.of(fixture.user(1, UserRole.ADMIN, false)));
+        when(fixture.users.findById(2L)).thenReturn(Optional.of(fixture.user(2, UserRole.USUARIO, false)));
+        when(fixture.reports.findAll()).thenReturn(List.of(
+                new Report(10, 501, 3, "motivo", ReportStatus.PENDIENTE, NOW),
+                new Report(11, 502, 3, "motivo", ReportStatus.RESUELTO, NOW)));
+        when(fixture.photos.findById(501L)).thenReturn(Optional.of(new Photo(501, 100, 2, null, 1, "private/hidden.jpg", NOW, false)));
+        when(fixture.photos.findById(502L)).thenReturn(Optional.of(new Photo(502, 101, 2, null, 1, "private/removed.jpg", NOW, true)));
+        when(fixture.events.findById(100L)).thenReturn(Optional.of(new Event(100, 1, 2, "Oculto", NOW, NOW.plusHours(1), 10, "SECRET")));
+        when(fixture.events.findById(101L)).thenReturn(Optional.of(new Event(101, 1, 2, "Revelado", NOW.minusHours(1), NOW, 10, "SECRET")));
+        HttpServletRequest request = fixture.request("GET", "/admin/reports", null);
+        when(request.getAttribute(AuthenticationFilter.CURRENT_USER_ATTRIBUTE)).thenReturn(fixture.userDto(1, "ADMIN"));
+        HttpServletResponse response = fixture.response();
+        fixture.servlet.service(request, response);
+        JsonNode reports = ApiJson.mapper().readTree(fixture.responseBody());
+        assertEquals(3, reports.get(0).get("userId").asInt());
+        assertEquals(2, reports.get(0).get("authorId").asInt());
+        assertEquals("Test", reports.get(0).get("authorName").asText());
+        assertEquals("Oculto", reports.get(0).get("eventName").asText());
+        assertFalse(reports.get(0).get("photoRevealed").asBoolean());
+        assertFalse(reports.get(0).get("photoWithdrawn").asBoolean());
+        assertEquals(true, reports.get(1).get("photoRevealed").asBoolean());
+        assertEquals(true, reports.get(1).get("photoWithdrawn").asBoolean());
+        assertEquals(11, reports.get(0).size());
+        assertFalse(fixture.responseBody().contains("private/"));
+        verify(fixture.storage, never()).read(any());
+    }
 
     @Test
     void protectedRequestWithoutSessionReturns401WithUniformJsonError() throws Exception {
@@ -157,6 +225,37 @@ class ApiControllerTest {
         verify(response).setStatus(403);
         assertError(fixture.responseBody(), "ADMIN_REQUIRED");
         verify(chain, never()).doFilter(any(), any());
+    }
+
+    @Test
+    void adminCannotBlockTheirOwnAccount() throws Exception {
+        Fixture fixture = new Fixture();
+        when(fixture.users.findById(1L)).thenReturn(Optional.of(fixture.user(1, UserRole.ADMIN, false)));
+        HttpServletRequest request = fixture.request("PATCH", "/admin/users/1/status", "{\"blocked\":true}");
+        when(request.getAttribute(AuthenticationFilter.CURRENT_USER_ATTRIBUTE)).thenReturn(fixture.userDto(1, "ADMIN"));
+        HttpServletResponse response = fixture.response();
+
+        fixture.servlet.service(request, response);
+
+        verify(response).setStatus(409);
+        assertError(fixture.responseBody(), "CANNOT_BLOCK_SELF");
+        verify(fixture.users, never()).update(any());
+    }
+
+    @Test
+    void adminCannotDeleteTheirOwnAccount() throws Exception {
+        Fixture fixture = new Fixture();
+        when(fixture.users.findById(1L)).thenReturn(Optional.of(fixture.user(1, UserRole.ADMIN, false)));
+        HttpServletRequest request = fixture.request("DELETE", "/admin/users/1", null);
+        when(request.getAttribute(AuthenticationFilter.CURRENT_USER_ATTRIBUTE)).thenReturn(fixture.userDto(1, "ADMIN"));
+        HttpServletResponse response = fixture.response();
+
+        fixture.servlet.service(request, response);
+
+        verify(response).setStatus(409);
+        assertError(fixture.responseBody(), "CANNOT_DELETE_SELF");
+        verify(fixture.users, never()).deleteById(1L);
+        verify(fixture.storage, never()).delete(any());
     }
 
     @Test
