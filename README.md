@@ -12,9 +12,15 @@ Flashback es una aplicación web para compartir eventos mediante carretes fotogr
 - Reportes de fotos y panel de administración para usuarios, eventos y moderación.
 - Navegación con historial del navegador y acceso a imágenes protegido hasta el revelado.
 
-### Uso básico
+### Manual breve de uso
 
-Regístrate o inicia sesión, crea un evento y comparte su código de invitación. Los participantes pueden unirse, tomar fotos durante el evento y consultar la galería cuando llegue el revelado. Una cuenta administradora accede al panel para gestionar usuarios y reportes.
+1. Abre [Flashback](http://localhost:8080) y regístrate o inicia sesión con la cuenta de prueba `teresa@gmail.com` y contraseña `Flashback2026`.
+2. En Inicio, pulsa **Crear evento**, completa sus datos, incluidos el inicio, el revelado y el límite de fotos, y guárdalo.
+3. Abre el evento y pulsa **Invitar personas** para compartir su código o QR.
+4. Con otra cuenta, pulsa **Unirme** en Inicio e introduce el código o escanea el QR. Los códigos de ejemplo son `LISBOA1` y `LUCIA24`.
+5. Durante el evento, abre su cámara, concede permiso al navegador y haz fotos hasta el límite de disparos. La cámara requiere HTTPS o `localhost`; las fotos permanecen ocultas hasta el revelado.
+6. Cuando llegue el revelado, abre el evento y pulsa **Ver el carrete revelado**. Puedes votar una foto y consultar los resultados, o reportar una foto desde el carrete.
+7. Para moderar, cierra sesión e inicia sesión como `admin@flashback.app` con contraseña `Flashback2026`. En **Reportes** del panel de administración puedes revisar los pendientes, retirar fotos reveladas, ignorar reportes o bloquear a sus autores.
 
 ### Referencias visuales
 
