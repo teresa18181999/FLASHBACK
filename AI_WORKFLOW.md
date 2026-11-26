@@ -259,3 +259,15 @@
 - Las pruebas de navegación simulan el historial y cubren regreso, avance, enlaces, acceso e invitaciones; antes de la corrección se observaron fallos de regresión. `node --test` ejecutó las tres suites JavaScript: 20 pruebas aprobadas; `node --check` de `app.js` pasó.
 - ` .\mvnw.cmd -B test` con JDK 24 y destino Java 21: **56 pruebas aprobadas, 0 fallos, 0 errores y 0 omitidas**. El primer intento no arrancó por `JAVA_HOME`; se utilizó el JDK instalado. Persisten los avisos conocidos de Java y Mockito.
 - No se ha repetido la comprobación visual en un navegador real. Las pantallas transitorias de edición, invitación y escáner no se restauran al recargar; el visor de cámara vuelve al evento y la bienvenida conserva sus pasos locales. La fase 7 no se ha iniciado.
+
+## Corrección del inicio tras login — revisión de la arquitecta
+
+### Diagnóstico y cambios
+- La arquitecta detectó personalmente que, pese a la corrección anterior, el login seguía abriendo Mis eventos. En `app.js`, `enterAfterLogin` restauraba la ruta anterior también tras autenticar y al terminar la bienvenida; además, el progreso incompleto de bienvenida podía reabrirse indebidamente.
+- El login normal y el final de la bienvenida llevan a Inicio, salvo invitaciones explícitas. La recarga solo restaura rutas propias de la entrada de historial de la pestaña; los eventos inaccesibles vuelven a Inicio. La bienvenida incompleta solo se reanuda en su entrada de registro correspondiente.
+- La selección de vista por rol queda preparada para el futuro Panel ADMIN, con Inicio como alternativa hasta implementar la fase 7. El almacenamiento local conserva progreso de bienvenida y actividad, no una pantalla predeterminada.
+
+### Verificación
+- Las pruebas de regresión reprodujeron los fallos antes de corregirlos; las tres suites JavaScript finalizaron con 33 pruebas aprobadas.
+- ` .\mvnw.cmd -B test` con JDK 24 y destino Java 21: 56 pruebas aprobadas, sin fallos, errores ni omisiones; persisten avisos conocidos de Java y Mockito.
+- No se ha verificado en navegador real. Una pestaña duplicada puede copiar el estado de historial; no se ha iniciado la fase 7.

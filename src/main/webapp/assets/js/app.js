@@ -1298,16 +1298,28 @@
         navigate('home', null, 'replace');
     }
 
-    async function enterAfterLogin(fromRegistration = false) {
-        let progress = onboardingProgress();
+    function defaultViewForRole(role) {
+        if (role === 'ADMIN') {
+            // Sustituir por el panel ADMIN cuando exista en la fase 7.
+            return 'home';
+        }
+        return 'home';
+    }
+
+    async function enterAfterLogin(fromRegistration = false, restoreRoute = false) {
+        const progress = onboardingProgress();
         if (fromRegistration && !progress?.complete) {
             state.onboardingStep = 0;
             saveOnboardingProgress(false);
+            window.history.replaceState({ ...window.history.state, flashbackOnboarding: {
+                userId: state.user.id, url: window.location.pathname + window.location.search + window.location.hash
+            } }, '', window.location.href);
             beginOnboarding();
             return;
         }
-        progress = onboardingProgress();
-        if (progress && !progress.complete) {
+        const onboardingEntry = window.history.state?.flashbackOnboarding;
+        if (restoreRoute && progress && !progress.complete && onboardingEntry?.userId === state.user.id &&
+            onboardingEntry.url === window.location.pathname + window.location.search + window.location.hash) {
             beginOnboarding();
             return;
         }
@@ -1329,18 +1341,19 @@
                 showToast(error.message, 'error');
             }
         }
+        const route = restoreRoute ? window.history.state?.flashback : null;
         const eventValue = params.get('event');
         const eventId = Number(eventValue);
-        if (eventValue && /^[1-9]\d*$/.test(eventValue) && Number.isSafeInteger(eventId)) {
+        if (route?.view === 'event' && String(route.eventId) === eventValue && /^[1-9]\d*$/.test(eventValue) && Number.isSafeInteger(eventId)) {
             navigate('event', eventId, 'replace');
             return;
         }
         const view = params.get('view');
-        if (eventValue === null && ['events', 'camera', 'profile', 'profile-edit', 'account-privacy', 'change-password', 'winners', 'join'].includes(view)) {
+        if (eventValue === null && route?.view === view && ['events', 'camera', 'profile', 'profile-edit', 'account-privacy', 'change-password', 'winners', 'join'].includes(view)) {
             navigate(view, null, 'replace');
             return;
         }
-        navigate('home', null, 'replace');
+        navigate(defaultViewForRole(state.user?.role), null, 'replace');
     }
 
     function cleanQuery() {
@@ -1588,7 +1601,7 @@
             if (session?.authenticated && session.user) {
                 state.user = session.user;
                 state.profile = session.user;
-                await enterAfterLogin();
+                await enterAfterLogin(false, true);
             } else {
                 renderAuth();
             }

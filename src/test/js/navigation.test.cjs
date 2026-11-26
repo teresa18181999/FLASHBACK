@@ -4,13 +4,13 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const path = require('node:path');
 
-function browser(url = 'https://example.test/flashback/', authenticated = true, denied = false, intercept = null) {
+function browser(url = 'https://example.test/flashback/', authenticated = true, denied = false, intercept = null, initialState = null) {
     const listeners = {};
     const view = { innerHTML: '' };
     const root = { innerHTML: '', addEventListener(name, fn) { listeners[`root:${name}`] = fn; }, querySelector(selector) { return selector === '#view-content' ? view : null; } };
     const modal = { addEventListener() {}, close() {}, open: false };
     const location = new URL(url);
-    const entries = [{ url: location.href, state: null }];
+    const entries = [{ url: location.href, state: initialState }];
     let index = 0;
     const history = {
         get state() { return entries[index].state; },
@@ -20,11 +20,13 @@ function browser(url = 'https://example.test/flashback/', authenticated = true, 
         forward() { if (index < entries.length - 1) { const entry = entries[++index]; location.href = entry.url; listeners.popstate?.({ state: entry.state }); } }
     };
     const calls = [];
+    const data = new Map();
+    const localStorage = { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value) };
     const window = {
         location, history, addEventListener(name, fn) { listeners[name] = fn; },
         FlashbackParticipantActivity: { createTracker: () => ({ observe: () => [] }) },
         FlashbackJoinGuard: { create: () => ({ run: async (_id, _code, fn) => ({ started: true, value: await fn() }) }) },
-        localStorage: { getItem: () => null, setItem() {} }, setTimeout() {}, setInterval() {}, cancelAnimationFrame() {}
+        localStorage, setTimeout() {}, setInterval() {}, cancelAnimationFrame() {}
     };
     const document = { getElementById(id) { return id === 'app' ? root : id === 'modal' ? modal : id === 'modal-content' ? {} : { append() {}, replaceChildren() {} }; }, createElement: () => ({ setAttribute() {} }) };
     const fetch = async (url, options) => {
@@ -40,11 +42,151 @@ function browser(url = 'https://example.test/flashback/', authenticated = true, 
     };
     const source = fs.readFileSync(path.join(__dirname, '../../main/webapp/assets/js/app.js'), 'utf8')
         .replace('    initialize();', '    window.testApp = { state, navigate, initialize, enterAfterLogin, handleAction };');
-    vm.runInNewContext(source, { window, document, fetch, URL, URLSearchParams, Headers, navigator: {}, clearInterval() {}, FormData, console });
+    vm.runInNewContext(source, { window, document, fetch, URL, URLSearchParams, Headers, localStorage, navigator: {}, clearInterval() {}, FormData, console });
     return { window, root, view, calls, listeners, entries, app: window.testApp };
 }
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
+
+test('login normal ignora una ruta previa y abre Inicio', async () => {
+    for (const query of ['?event=42', '?view=profile']) {
+        const b = browser(`https://example.test/flashback/${query}`, false);
+        await b.app.initialize();
+        b.app.state.user = { id: 1, name: 'Ana' };
+        await b.app.enterAfterLogin();
+        assert.equal(b.app.state.view, 'home');
+        assert.equal(b.window.location.search, '');
+    }
+});
+
+test('login normal ignora onboarding incompleto también para ADMIN', async () => {
+    for (const role of ['USER', 'ADMIN']) {
+        const b = browser('https://example.test/flashback/?view=profile', false);
+        b.window.localStorage.setItem('flashback-onboarding:1', JSON.stringify({ complete: false, step: 2 }));
+        await b.app.initialize();
+        b.app.state.user = { id: 1, name: 'Ana', role };
+        await b.app.enterAfterLogin();
+        assert.equal(b.app.state.view, 'home');
+        assert.equal(b.window.location.search, '');
+        assert.equal(b.window.localStorage.getItem('flashback-onboarding:1'), '{"complete":false,"step":2}');
+    }
+});
+
+test('recarga autenticada ignora onboarding incompleto antiguo', async () => {
+    const b = browser();
+    b.window.localStorage.setItem('flashback-onboarding:1', JSON.stringify({ complete: false, step: 2 }));
+    await b.app.initialize();
+    assert.equal(b.app.state.view, 'home');
+});
+
+test('login normal con onboarding incompleto sigue en Inicio al recargar', async () => {
+    const b = browser(undefined, false);
+    b.window.localStorage.setItem('flashback-onboarding:1', JSON.stringify({ complete: false, step: 2 }));
+    await b.app.initialize();
+    b.app.state.user = { id: 1, name: 'Ana' };
+    await b.app.enterAfterLogin();
+    const reload = browser(b.window.location.href, true, false, null, b.window.history.state);
+    reload.window.localStorage.setItem('flashback-onboarding:1', b.window.localStorage.getItem('flashback-onboarding:1'));
+    await reload.app.initialize();
+    assert.equal(reload.app.state.view, 'home');
+});
+
+test('recarga de registro en curso en la misma entrada conserva onboarding e invitación', async () => {
+    const b = browser('https://example.test/flashback/?invite=abc1234', false);
+    await b.app.initialize();
+    b.app.state.user = { id: 1, name: 'Ana' };
+    await b.app.enterAfterLogin(true);
+    await b.app.handleAction('welcome-next', {});
+    const reload = browser(b.window.location.href, true, false, null, b.window.history.state);
+    reload.window.localStorage.setItem('flashback-onboarding:1', b.window.localStorage.getItem('flashback-onboarding:1'));
+    await reload.app.initialize();
+    assert.equal(reload.app.state.view, 'onboarding');
+    assert.equal(reload.app.state.onboardingStep, 1);
+    await reload.app.handleAction('finish-welcome', {});
+    assert.equal(reload.app.state.view, 'event');
+    assert.equal(reload.calls.filter(c => c.url.endsWith('/events/join')).length, 1);
+});
+
+test('una entrada de registro de otro usuario o URL no reanuda onboarding', async () => {
+    for (const entry of [
+        { userId: 2, url: '/flashback/' },
+        { userId: 1, url: '/flashback/?view=profile' }
+    ]) {
+        const b = browser(undefined, true, false, null, { flashbackOnboarding: entry });
+        b.window.localStorage.setItem('flashback-onboarding:1', JSON.stringify({ complete: false, step: 2 }));
+        await b.app.initialize();
+        assert.equal(b.app.state.view, 'home');
+    }
+});
+
+test('login con invitación y onboarding incompleto procesa la invitación', async () => {
+    const b = browser('https://example.test/flashback/?invite=abc1234', false);
+    b.window.localStorage.setItem('flashback-onboarding:1', JSON.stringify({ complete: false, step: 1 }));
+    await b.app.initialize();
+    b.app.state.user = { id: 1, name: 'Ana' };
+    await b.app.enterAfterLogin();
+    assert.equal(b.app.state.view, 'event');
+    assert.equal(b.calls.filter(c => c.url.endsWith('/events/join')).length, 1);
+});
+
+test('una ruta concreta abierta en una pestaña nueva comienza en Inicio', async () => {
+    const b = browser('https://example.test/flashback/?view=profile');
+    await b.app.initialize();
+    assert.equal(b.app.state.view, 'home');
+    assert.equal(b.window.location.search, '');
+});
+
+test('ADMIN entra en Inicio mientras no exista el panel', async () => {
+    const b = browser('https://example.test/flashback/?view=admin', false);
+    await b.app.initialize();
+    b.app.state.user = { id: 1, name: 'Ana', role: 'ADMIN' };
+    await b.app.enterAfterLogin();
+    assert.equal(b.app.state.view, 'home');
+    assert.equal(b.window.location.search, '');
+});
+
+test('login con invitación explícita se une al evento', async () => {
+    const b = browser('https://example.test/flashback/?invite=abc1234', false);
+    await b.app.initialize();
+    b.app.state.user = { id: 1, name: 'Ana' };
+    await b.app.enterAfterLogin();
+    assert.equal(b.app.state.view, 'event');
+    assert.equal(b.calls.filter(c => c.url.endsWith('/events/join')).length, 1);
+});
+
+test('al terminar onboarding se ignora la ruta anterior', async () => {
+    const b = browser('https://example.test/flashback/?view=profile', false);
+    await b.app.initialize();
+    b.app.state.user = { id: 1, name: 'Ana' };
+    await b.app.handleAction('finish-welcome', {});
+    assert.equal(b.app.state.view, 'home');
+    assert.equal(b.window.location.search, '');
+});
+
+test('invitación sobrevive al registro y al onboarding', async () => {
+    const b = browser('https://example.test/flashback/?invite=abc1234', false);
+    await b.app.initialize();
+    b.app.state.user = { id: 1, name: 'Ana' };
+    await b.app.enterAfterLogin(true);
+    assert.equal(b.app.state.view, 'onboarding');
+    assert.equal(b.window.location.search, '?invite=abc1234');
+    await b.app.handleAction('finish-welcome', {});
+    assert.equal(b.app.state.view, 'event');
+    assert.equal(b.calls.filter(c => c.url.endsWith('/events/join')).length, 1);
+    assert.equal(b.window.localStorage.getItem('flashback-onboarding:1'), '{"complete":true,"step":0}');
+});
+
+test('recarga autenticada recupera una entrada propia pero no una ruta obsoleta en raíz', async () => {
+    const original = browser();
+    await original.app.initialize();
+    original.app.navigate('event', 42);
+    const reload = browser(original.window.location.href, true, false, null, original.window.history.state);
+    await reload.app.initialize();
+    assert.equal(reload.app.state.view, 'event');
+    const root = browser('https://example.test/flashback/', true, false, null, original.window.history.state);
+    await root.app.initialize();
+    assert.equal(root.app.state.view, 'home');
+});
 
 test('inicio, navegación, atrás y adelante mantienen la vista y URL', async () => {
     const b = browser();
@@ -64,15 +206,15 @@ test('inicio, navegación, atrás y adelante mantienen la vista y URL', async ()
     await settle();
 });
 
-test('enlace concreto sin sesión espera autenticación y solicita el evento al servidor', async () => {
+test('enlace concreto sin sesión vuelve a Inicio tras autenticación', async () => {
     const b = browser('https://example.test/flashback/?event=42', false);
     await b.app.initialize();
     assert.equal(b.calls.some(c => /\/events\/42$/.test(c.url)), false);
     b.app.state.user = { id: 1, name: 'Ana' };
     await b.app.enterAfterLogin();
     await settle();
-    assert.equal(b.app.state.view, 'event');
-    assert.equal(b.calls.some(c => /\/events\/42$/.test(c.url)), true);
+    assert.equal(b.app.state.view, 'home');
+    assert.equal(b.calls.some(c => /\/events\/42$/.test(c.url)), false);
 });
 
 test('invitación se consume una vez y atrás no repite la unión', async () => {
@@ -111,7 +253,7 @@ test('botón volver y enlace de evento respetan URL y clic modificado', async ()
 });
 
 test('un enlace de evento no concede acceso si el servidor responde 403', async () => {
-    const b = browser('https://example.test/flashback/?event=42', true, true);
+    const b = browser('https://example.test/flashback/?event=42', true, true, null, { flashback: { view: 'event', eventId: 42, depth: 0 } });
     await b.app.initialize();
     await settle();
     assert.equal(b.app.state.view, 'home');
@@ -120,7 +262,7 @@ test('un enlace de evento no concede acceso si el servidor responde 403', async 
 });
 
 test('recarga una vista concreta y volver sin historial previo vuelve a inicio', async () => {
-    const b = browser('https://example.test/flashback/?view=profile-edit');
+    const b = browser('https://example.test/flashback/?view=profile-edit', true, false, null, { flashback: { view: 'profile-edit', depth: 0 } });
     await b.app.initialize();
     await settle();
     assert.equal(b.app.state.view, 'profile-edit');
@@ -170,7 +312,7 @@ test('enlaces de evento inválidos y 404 vuelven a Inicio', async () => {
         assert.equal(b.window.location.search, '');
     }
     const b = browser('https://example.test/flashback/?event=42', true, false,
-        url => /\/events\/42$/.test(url) ? { ok: false, status: 404, json: async () => ({}) } : null);
+        url => /\/events\/42$/.test(url) ? { ok: false, status: 404, json: async () => ({}) } : null, { flashback: { view: 'event', eventId: 42, depth: 0 } });
     await b.app.initialize();
     await settle();
     assert.equal(b.app.state.view, 'home');
@@ -179,7 +321,7 @@ test('enlaces de evento inválidos y 404 vuelven a Inicio', async () => {
 
 test('las vistas públicas de la aplicación conservan su URL al recargar', async () => {
     for (const name of ['events', 'profile', 'profile-edit', 'account-privacy', 'change-password', 'winners', 'join', 'camera']) {
-        const b = browser(`https://example.test/flashback/?view=${name}`);
+        const b = browser(`https://example.test/flashback/?view=${name}`, true, false, null, { flashback: { view: name, depth: 0 } });
         await b.app.initialize();
         await settle();
         assert.equal(b.app.state.view, name);
