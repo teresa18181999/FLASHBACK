@@ -248,3 +248,14 @@
 
 ### Correcciones de la arquitecta
 - La arquitecta informó la regresión al probar en el navegador. La fase 7 sigue pendiente de autorización expresa.
+
+## Corrección de navegación — revisión de la arquitecta
+
+### Prompt recibido
+- La arquitecta detectó personalmente en el navegador que Atrás y el gesto de volver conducían a una pantalla de error y que, al iniciar sesión o recargar, se abría Mis eventos en lugar de Inicio. Solicitó corregir el historial, conservar enlaces válidos e invitaciones, ejecutar las pruebas y hacer commit sin iniciar la fase 7.
+
+### Decisiones y verificación
+- La navegación usa la History API para las pantallas de la aplicación y sus botones de regreso; Inicio es la vista predeterminada y los enlaces a eventos se comprueban mediante la API. Se evitan también actualizaciones tardías de pantallas anteriores.
+- Las pruebas de navegación simulan el historial y cubren regreso, avance, enlaces, acceso e invitaciones; antes de la corrección se observaron fallos de regresión. `node --test` ejecutó las tres suites JavaScript: 20 pruebas aprobadas; `node --check` de `app.js` pasó.
+- ` .\mvnw.cmd -B test` con JDK 24 y destino Java 21: **56 pruebas aprobadas, 0 fallos, 0 errores y 0 omitidas**. El primer intento no arrancó por `JAVA_HOME`; se utilizó el JDK instalado. Persisten los avisos conocidos de Java y Mockito.
+- No se ha repetido la comprobación visual en un navegador real. Las pantallas transitorias de edición, invitación y escáner no se restauran al recargar; el visor de cámara vuelve al evento y la bienvenida conserva sus pasos locales. La fase 7 no se ha iniciado.

@@ -1,0 +1,247 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+
+function browser(url = 'https://example.test/flashback/', authenticated = true, denied = false, intercept = null) {
+    const listeners = {};
+    const view = { innerHTML: '' };
+    const root = { innerHTML: '', addEventListener(name, fn) { listeners[`root:${name}`] = fn; }, querySelector(selector) { return selector === '#view-content' ? view : null; } };
+    const modal = { addEventListener() {}, close() {}, open: false };
+    const location = new URL(url);
+    const entries = [{ url: location.href, state: null }];
+    let index = 0;
+    const history = {
+        get state() { return entries[index].state; },
+        replaceState(state, unused, url) { location.href = new URL(url, location.href); entries[index] = { url: location.href, state }; },
+        pushState(state, unused, url) { location.href = new URL(url, location.href); entries.splice(++index, Infinity, { url: location.href, state }); },
+        back() { if (index) { const entry = entries[--index]; location.href = entry.url; listeners.popstate?.({ state: entry.state }); } },
+        forward() { if (index < entries.length - 1) { const entry = entries[++index]; location.href = entry.url; listeners.popstate?.({ state: entry.state }); } }
+    };
+    const calls = [];
+    const window = {
+        location, history, addEventListener(name, fn) { listeners[name] = fn; },
+        FlashbackParticipantActivity: { createTracker: () => ({ observe: () => [] }) },
+        FlashbackJoinGuard: { create: () => ({ run: async (_id, _code, fn) => ({ started: true, value: await fn() }) }) },
+        localStorage: { getItem: () => null, setItem() {} }, setTimeout() {}, setInterval() {}, cancelAnimationFrame() {}
+    };
+    const document = { getElementById(id) { return id === 'app' ? root : id === 'modal' ? modal : id === 'modal-content' ? {} : { append() {}, replaceChildren() {} }; }, createElement: () => ({ setAttribute() {} }) };
+    const fetch = async (url, options) => {
+        calls.push({ url, options });
+        if (intercept) { const result = await intercept(url); if (result) return result; }
+        if (denied && /\/events\/42$/.test(url)) return { ok: false, status: 403, json: async () => ({ message: 'Acceso denegado' }) };
+        let payload = [];
+        if (url.endsWith('/auth/session')) payload = { authenticated, user: authenticated ? { id: 1, name: 'Ana' } : null };
+        else if (url.endsWith('/events/join')) payload = { id: 42, name: 'Fiesta' };
+        else if (/\/events\/\d+$/.test(url)) payload = { id: 42, name: 'Fiesta', hostId: 1, maxPhotos: 10 };
+        else if (url.endsWith('/me/stats')) payload = {};
+        return { ok: true, status: 200, json: async () => payload };
+    };
+    const source = fs.readFileSync(path.join(__dirname, '../../main/webapp/assets/js/app.js'), 'utf8')
+        .replace('    initialize();', '    window.testApp = { state, navigate, initialize, enterAfterLogin, handleAction };');
+    vm.runInNewContext(source, { window, document, fetch, URL, URLSearchParams, Headers, navigator: {}, clearInterval() {}, FormData, console });
+    return { window, root, view, calls, listeners, entries, app: window.testApp };
+}
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
+
+test('inicio, navegación, atrás y adelante mantienen la vista y URL', async () => {
+    const b = browser();
+    await b.app.initialize();
+    assert.equal(b.app.state.view, 'home');
+    b.app.navigate('events');
+    b.app.navigate('event', 42);
+    assert.equal(b.window.location.search, '?event=42');
+    b.window.history.back();
+    assert.equal(b.app.state.view, 'events');
+    assert.equal(b.window.location.search, '?view=events');
+    b.window.history.forward();
+    assert.equal(b.app.state.view, 'event');
+    assert.equal(b.app.state.eventId, 42);
+    b.app.navigate('home');
+    assert.equal(b.window.location.search, '');
+    await settle();
+});
+
+test('enlace concreto sin sesión espera autenticación y solicita el evento al servidor', async () => {
+    const b = browser('https://example.test/flashback/?event=42', false);
+    await b.app.initialize();
+    assert.equal(b.calls.some(c => /\/events\/42$/.test(c.url)), false);
+    b.app.state.user = { id: 1, name: 'Ana' };
+    await b.app.enterAfterLogin();
+    await settle();
+    assert.equal(b.app.state.view, 'event');
+    assert.equal(b.calls.some(c => /\/events\/42$/.test(c.url)), true);
+});
+
+test('invitación se consume una vez y atrás no repite la unión', async () => {
+    const b = browser('https://example.test/flashback/?invite=abc1234');
+    await b.app.initialize();
+    await settle();
+    assert.equal(b.window.location.search, '?event=42');
+    assert.equal(b.calls.filter(c => c.url.endsWith('/events/join')).length, 1);
+    b.app.navigate('home');
+    b.window.history.back();
+    await settle();
+    assert.equal(b.app.state.view, 'event');
+    assert.equal(b.calls.filter(c => c.url.endsWith('/events/join')).length, 1);
+});
+
+test('botón volver y enlace de evento respetan URL y clic modificado', async () => {
+    const b = browser();
+    await b.app.initialize();
+    const click = (element, options = {}) => {
+        let prevented = false;
+        b.listeners['root:click']({ target: { closest: selector => element[selector] || null }, button: 0,
+            preventDefault() { prevented = true; }, ...options });
+        return prevented;
+    };
+    const card = { '[data-event-id]': { dataset: { eventId: '42' } } };
+    assert.equal(click(card, { ctrlKey: true }), false);
+    assert.equal(b.app.state.view, 'home');
+    assert.equal(click(card), true);
+    assert.equal(b.window.location.search, '?event=42');
+    click({ '[data-nav]': { dataset: { nav: 'events' }, getAttribute: () => 'Volver' } });
+    assert.equal(b.app.state.view, 'home');
+    assert.equal(b.window.location.search, '');
+    b.window.history.forward();
+    assert.equal(b.app.state.view, 'event');
+    await settle();
+});
+
+test('un enlace de evento no concede acceso si el servidor responde 403', async () => {
+    const b = browser('https://example.test/flashback/?event=42', true, true);
+    await b.app.initialize();
+    await settle();
+    assert.equal(b.app.state.view, 'home');
+    assert.equal(b.window.location.search, '');
+    assert.equal(b.app.state.detail, null);
+});
+
+test('recarga una vista concreta y volver sin historial previo vuelve a inicio', async () => {
+    const b = browser('https://example.test/flashback/?view=profile-edit');
+    await b.app.initialize();
+    await settle();
+    assert.equal(b.app.state.view, 'profile-edit');
+    b.listeners['root:click']({ target: { closest: selector => selector === '[data-nav]' ? { dataset: { nav: 'profile' }, getAttribute: () => 'Volver' } : null } });
+    assert.equal(b.app.state.view, 'home');
+    assert.equal(b.window.location.search, '');
+});
+
+test('una carga antigua de perfil no reemplaza la vista actual', async () => {
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    const b = browser(undefined, true, false, url => url.endsWith('/me') ? pending : null);
+    await b.app.initialize();
+    b.app.navigate('profile');
+    b.app.navigate('home');
+    await settle();
+    release({ ok: true, json: async () => ({ name: 'Ana' }) });
+    await settle();
+    assert.equal(b.app.state.view, 'home');
+    assert.match(b.view.innerHTML, /home-welcome/);
+});
+
+test('volver respeta un origen diferente y conserva adelante', async () => {
+    const b = browser();
+    await b.app.initialize();
+    b.app.navigate('profile');
+    b.app.navigate('events');
+    b.app.navigate('event', 42);
+    const back = { dataset: { nav: 'events' }, getAttribute: () => 'Volver' };
+    const clickBack = () => b.listeners['root:click']({ target: { closest: selector => selector === '[data-nav]' ? back : null } });
+    clickBack();
+    assert.equal(b.app.state.view, 'events');
+    clickBack();
+    assert.equal(b.app.state.view, 'profile');
+    b.window.history.forward();
+    assert.equal(b.app.state.view, 'events');
+    b.window.history.forward();
+    assert.equal(b.app.state.view, 'event');
+    await settle();
+});
+
+test('enlaces de evento inválidos y 404 vuelven a Inicio', async () => {
+    for (const value of ['abc', '-1', '1.5', '999999999999999999999']) {
+        const b = browser(`https://example.test/flashback/?event=${value}`);
+        await b.app.initialize();
+        assert.equal(b.app.state.view, 'home');
+        assert.equal(b.window.location.search, '');
+    }
+    const b = browser('https://example.test/flashback/?event=42', true, false,
+        url => /\/events\/42$/.test(url) ? { ok: false, status: 404, json: async () => ({}) } : null);
+    await b.app.initialize();
+    await settle();
+    assert.equal(b.app.state.view, 'home');
+    assert.equal(b.window.location.search, '');
+});
+
+test('las vistas públicas de la aplicación conservan su URL al recargar', async () => {
+    for (const name of ['events', 'profile', 'profile-edit', 'account-privacy', 'change-password', 'winners', 'join', 'camera']) {
+        const b = browser(`https://example.test/flashback/?view=${name}`);
+        await b.app.initialize();
+        await settle();
+        assert.equal(b.app.state.view, name);
+        assert.equal(b.window.location.search, `?view=${name}`);
+    }
+});
+
+test('volver del visor de cámara restaura el evento de origen y permite avanzar', async () => {
+    const b = browser(undefined, true, false, url => /\/events\/42$/.test(url)
+        ? { ok: true, json: async () => ({ id: 42, name: 'Fiesta', hostId: 1, maxPhotos: 10, inProgress: true }) } : null);
+    await b.app.initialize();
+    b.app.navigate('profile');
+    b.app.navigate('event', 42);
+    await settle();
+    await b.app.handleAction('open-camera', {});
+    assert.match(b.view.innerHTML, /data-action="back-to-camera"/);
+    await b.app.handleAction('back-to-camera', {});
+    assert.equal(b.app.state.view, 'event');
+    assert.equal(b.window.location.search, '?event=42');
+    b.window.history.forward();
+    await settle();
+    assert.match(b.view.innerHTML, /data-action="back-to-camera"/);
+});
+
+test('acción de volver al evento usa el historial y no añade entradas', async () => {
+    const b = browser();
+    await b.app.initialize();
+    b.app.navigate('profile');
+    b.app.navigate('join');
+    await b.app.handleAction('back-to-event', {});
+    assert.equal(b.app.state.view, 'profile');
+    b.window.history.forward();
+    assert.equal(b.app.state.view, 'join');
+    await settle();
+});
+
+test('volver del visor abierto desde cámara recupera su pantalla sin reabrir el visor', async () => {
+    const active = { id: 42, name: 'Fiesta', hostId: 1, maxPhotos: 10, inProgress: true };
+    const b = browser(undefined, true, false, url => {
+        if (url.endsWith('/events?state=active')) return { ok: true, json: async () => [active] };
+        if (/\/events\/42$/.test(url)) return { ok: true, json: async () => active };
+        return null;
+    });
+    await b.app.initialize();
+    b.app.navigate('camera');
+    await settle();
+    assert.match(b.view.innerHTML, /data-action="back-to-camera"/);
+    await b.app.handleAction('back-to-camera', {});
+    await settle();
+    assert.equal(b.window.location.search, '?view=camera');
+    assert.match(b.view.innerHTML, /Tu cámara/);
+    b.window.history.forward();
+    await settle();
+    assert.match(b.view.innerHTML, /data-action="back-to-camera"/);
+});
+
+test('acciones de regreso sin historial propio vuelven a Inicio', async () => {
+    for (const action of ['back-to-event', 'back-to-camera']) {
+        const b = browser('https://example.test/flashback/?view=join');
+        await b.app.initialize();
+        await b.app.handleAction(action, {});
+        assert.equal(b.app.state.view, 'home');
+        assert.equal(b.window.location.search, '');
+    }
+});

@@ -391,11 +391,21 @@
         return `<div class="page-heading"><div><span class="eyebrow">${escapeHtml(kicker)}</span><h1>${escapeHtml(title)}</h1>${subtitle ? `<p>${escapeHtml(subtitle)}</p>` : ''}</div>${action}</div>`;
     }
 
+    let navigationVersion = 0;
+    const loadVersions = {};
+    function currentLoad(name) {
+        const navigation = navigationVersion;
+        const version = loadVersions[name] = (loadVersions[name] || 0) + 1;
+        return () => navigation === navigationVersion && loadVersions[name] === version && Boolean(state.user);
+    }
+
     async function loadDashboard() {
+        const current = currentLoad('dashboard');
         showLoading('Cargando tus recuerdos…');
         const [eventsResult, statsResult, typesResult] = await Promise.allSettled([
             request('/events?state=all'), request('/me/stats'), request('/event-types')
         ]);
+        if (!current() || state.view !== 'home') return;
         if (eventsResult.status === 'rejected') {
             setView(`<div class="empty-state"><div class="empty-state-inner"><h2>No pudimos cargar tus eventos</h2><p>${escapeHtml(eventsResult.reason.message)}</p><button class="button" data-action="retry-home">Intentar de nuevo</button></div></div>`);
             return;
@@ -435,19 +445,27 @@
     }
 
     async function loadEventsPage() {
+        const current = currentLoad('events');
         showLoading('Buscando tus eventos…');
         try {
             const [allEvents, selectedEvents] = await Promise.all([
                 request('/events?state=all'),
                 state.eventFilter === 'all' ? Promise.resolve(null) : request(`/events?state=${encodeURIComponent(state.eventFilter)}`)
             ]);
+            if (!current() || state.view !== 'events') return;
             state.events = Array.isArray(allEvents) ? allEvents : [];
             state.eventResults = state.eventFilter === 'all'
                 ? state.events
                 : Array.isArray(selectedEvents) ? selectedEvents : [];
-            if (!state.eventTypes.length) state.eventTypes = await request('/event-types');
+            if (!state.eventTypes.length) {
+                const types = await request('/event-types');
+                if (!current()) return;
+                state.eventTypes = types;
+            }
+            if (!current() || state.view !== 'events') return;
             renderEventsPage();
         } catch (error) {
+            if (!current() || state.view !== 'events') return;
             setView(`<div class="empty-state"><div class="empty-state-inner"><h2>No pudimos cargar tus eventos</h2><p>${escapeHtml(error.message)}</p><button class="button" data-action="retry-events">Volver a intentar</button></div></div>`);
         }
     }
@@ -481,10 +499,16 @@
     }
 
     async function loadEventDetail(eventId) {
+        const current = currentLoad('detail');
         showLoading('Abriendo tu evento…');
         try {
-            if (!state.eventTypes.length) state.eventTypes = await request('/event-types');
+            if (!state.eventTypes.length) {
+                const types = await request('/event-types');
+                if (!current()) return;
+                state.eventTypes = types;
+            }
             const event = await request(`/events/${eventId}`);
+            if (!current()) return;
             const revealedByClock = eventIsRevealed(event);
             if (revealedByClock) stopCamera();
             const results = await Promise.allSettled([
@@ -493,7 +517,7 @@
                 revealedByClock ? request(`/events/${eventId}/photos`) : request(`/events/${eventId}/shots`),
                 revealedByClock ? request(`/events/${eventId}/results`) : Promise.resolve(null)
             ]);
-            if (!['event', 'camera', 'invite'].includes(state.view) || String(state.eventId) !== String(eventId)) return;
+            if (!current() || !['event', 'camera', 'invite'].includes(state.view) || String(state.eventId) !== String(eventId)) return;
             const participants = results[1].status === 'fulfilled' ? results[1].value : [];
             const newJoins = state.view === 'event' && results[1].status === 'fulfilled'
                 ? participantActivityTracker.observe(eventId, state.user.id, participants) : [];
@@ -513,6 +537,12 @@
             clearInterval(state.countdownTimer);
             state.countdownTimer = window.setInterval(updateCountdown, 1000);
         } catch (error) {
+            if (!current() || !['event', 'camera', 'invite'].includes(state.view) || String(state.eventId) !== String(eventId)) return;
+            if ([400, 403, 404].includes(error.status)) {
+                state.detail = null;
+                navigate('home', null, 'replace');
+                return;
+            }
             setView(`<div class="empty-state"><div class="empty-state-inner"><h2>No encontramos este evento</h2><p>${escapeHtml(error.message)}</p><button class="button" data-nav="events">Volver a mis eventos</button></div></div>`);
         }
     }
@@ -621,7 +651,8 @@
         }
     }
 
-    async function loadCameraLanding() {
+    async function loadCameraLanding(autoOpen = true) {
+        const current = currentLoad('camera');
         stopCamera();
         state.view = 'camera';
         state.eventId = null;
@@ -633,6 +664,7 @@
         showLoading('Buscando un evento en curso…');
         try {
             const active = await request('/events?state=active');
+            if (!current()) return;
             state.cameraEvents = Array.isArray(active) ? active : [];
             if (!active.length) {
                 renderCameraEmpty();
@@ -644,8 +676,9 @@
             }
             state.eventId = Number(active[0].id);
             await loadEventDetail(state.eventId);
-            if (state.view === 'camera' && state.detail && !state.detail.revealed) await openCamera();
+            if (autoOpen && current() && state.view === 'camera' && state.detail && !state.detail.revealed) await openCamera();
         } catch (error) {
+            if (!current()) return;
             setView(`<div class="camera-empty-state"><h1>No pudimos buscar tus eventos</h1><p>${escapeHtml(error.message)}</p><button class="button" type="button" data-action="retry-camera">Intentar de nuevo</button></div>`);
         }
     }
@@ -689,7 +722,7 @@
         state.countdownTimer = window.setInterval(updateCountdown, 1000);
     }
 
-    async function openCamera() {
+    async function openCamera(addHistory = true) {
         const eventId = state.eventId;
         if (!eventId || !state.detail) return;
         if (!eventHasStarted(state.detail.event)) {
@@ -700,6 +733,15 @@
             showToast('El evento ya se reveló. Abre el carrete para ver las fotos.', 'error');
             return;
         }
+        if (addHistory && window.history.state?.flashback?.view !== 'camera-viewer') {
+            navigationVersion++;
+            const url = new URL(window.location.href);
+            url.searchParams.delete('view');
+            url.searchParams.set('event', eventId);
+            const depth = (window.history.state?.flashback?.depth || 0) + 1;
+            window.history.pushState({ flashback: { view: 'camera-viewer', eventId, depth } }, '', `${url.pathname}${url.search}${url.hash}`);
+        }
+        const current = currentLoad('openCamera');
         stopCamera();
         state.view = 'camera';
         state.cameraReceipt = null;
@@ -717,7 +759,7 @@
             request(`/events/${eventId}/shots`),
             request(`/events/${eventId}/challenges`)
         ]);
-        if (state.view !== 'camera' || String(state.eventId) !== String(eventId)) {
+        if (!current() || state.view !== 'camera' || String(state.eventId) !== String(eventId)) {
             if (cameraResult.status === 'fulfilled') cameraResult.value.getTracks().forEach(track => track.stop());
             return;
         }
@@ -835,10 +877,12 @@
     }
 
     async function loadProfile() {
+        const current = currentLoad('profile');
         showLoading('Abriendo tu perfil…');
         const [profile, stats, preferences, winners] = await Promise.allSettled([
             request('/me'), request('/me/stats'), request('/me/preferences'), request('/me/winning-photos')
         ]);
+        if (!current()) return;
         if (profile.status === 'rejected') {
             setView(`<div class="empty-state"><div class="empty-state-inner"><h2>No pudimos cargar tu perfil</h2><p>${escapeHtml(profile.reason.message)}</p><button class="button" data-action="retry-profile">Intentar de nuevo</button></div></div>`);
             return;
@@ -892,12 +936,16 @@
     }
 
     async function loadWinners() {
+        const current = currentLoad('winners');
         showLoading('Buscando tus fotos ganadoras…');
         try {
-            state.winningPhotos = await request('/me/winning-photos');
+            const photos = await request('/me/winning-photos');
+            if (!current()) return;
+            state.winningPhotos = photos;
             state.winningPhotos = Array.isArray(state.winningPhotos) ? state.winningPhotos : [];
             renderWinners();
         } catch (error) {
+            if (!current()) return;
             setView(`<div class="events-empty"><h2>No pudimos cargar tus fotos ganadoras</h2><p>${escapeHtml(error.message)}</p><button class="button" type="button" data-action="retry-winners">Intentar de nuevo</button></div>`);
         }
     }
@@ -1063,12 +1111,13 @@
         }
     }
 
-    async function openInviteModal() {
+    async function openInviteModal(historyMode = 'push') {
+        const eventId = state.eventId;
         try {
-            state.invitation = await request(`/events/${state.eventId}/invitation`);
-            state.view = 'invite';
-            renderShell();
-            renderInvitationPage();
+            const invitation = await request(`/events/${eventId}/invitation`);
+            if (!state.user || state.view !== 'event' || state.eventId !== eventId) return;
+            state.invitation = invitation;
+            navigate('invite', eventId, historyMode);
         } catch (error) {
             showToast(error.message, 'error');
         }
@@ -1246,7 +1295,7 @@
     async function enterHome() {
         renderShell();
         await refreshEvents();
-        navigate('home');
+        navigate('home', null, 'replace');
     }
 
     async function enterAfterLogin(fromRegistration = false) {
@@ -1272,7 +1321,7 @@
                 if (!joined) return;
                 showToast(`¡Te has unido a ${joined.name || 'este evento'}!`, 'success');
                 cleanQuery();
-                navigate('event', joined.id);
+                navigate('event', joined.id, 'replace');
                 await refreshEvents();
                 return;
             } catch (error) {
@@ -1280,18 +1329,24 @@
                 showToast(error.message, 'error');
             }
         }
-        const eventId = Number(params.get('event'));
-        if (eventId > 0) {
-            navigate('event', eventId);
+        const eventValue = params.get('event');
+        const eventId = Number(eventValue);
+        if (eventValue && /^[1-9]\d*$/.test(eventValue) && Number.isSafeInteger(eventId)) {
+            navigate('event', eventId, 'replace');
             return;
         }
-        navigate('home');
+        const view = params.get('view');
+        if (eventValue === null && ['events', 'camera', 'profile', 'profile-edit', 'account-privacy', 'change-password', 'winners', 'join'].includes(view)) {
+            navigate(view, null, 'replace');
+            return;
+        }
+        navigate('home', null, 'replace');
     }
 
     function cleanQuery() {
         const clean = new URL(window.location.href);
-        clean.search = '';
-        window.history.replaceState({}, '', clean.pathname);
+        clean.searchParams.delete('invite');
+        window.history.replaceState(window.history.state, '', `${clean.pathname}${clean.search}${clean.hash}`);
     }
 
     async function refreshEvents() {
@@ -1303,24 +1358,38 @@
         }
     }
 
-    function navigate(view, eventId = null) {
+    function navigate(view, eventId = null, historyMode = 'push') {
+        navigationVersion++;
         stopCamera();
         stopQrScanner();
         clearInterval(state.countdownTimer);
         state.countdownTimer = null;
-        state.view = view;
+        state.view = view === 'camera-viewer' ? 'camera' : view;
         state.eventId = eventId === null ? state.eventId : Number(eventId);
-        if (view === 'event' && state.eventId) {
+        if (historyMode !== 'none') {
             const url = new URL(window.location.href);
-            url.search = '';
-            url.searchParams.set('event', state.eventId);
-            window.history.replaceState({}, '', `${url.pathname}${url.search}`);
+            url.searchParams.delete('event');
+            url.searchParams.delete('invite');
+            url.searchParams.delete('view');
+            if (view === 'event' && state.eventId) url.searchParams.set('event', state.eventId);
+            else if (['events', 'camera', 'profile', 'profile-edit', 'account-privacy', 'change-password', 'winners', 'join'].includes(view)) url.searchParams.set('view', view);
+            const previousDepth = window.history.state?.flashback?.depth || 0;
+            const entry = { flashback: { view, eventId: state.eventId, depth: previousDepth + (historyMode === 'push' ? 1 : 0) } };
+            const method = historyMode === 'replace' ? 'replaceState' : 'pushState';
+            window.history[method](entry, '', `${url.pathname}${url.search}${url.hash}`);
         }
         renderShell();
         if (view === 'home') loadDashboard();
         else if (view === 'events') loadEventsPage();
         else if (view === 'event' && state.eventId) loadEventDetail(state.eventId);
-        else if (view === 'camera') loadCameraLanding();
+        else if (view === 'camera') loadCameraLanding(historyMode !== 'none');
+        else if (view === 'camera-viewer' && state.eventId) {
+            const current = currentLoad('cameraViewer');
+            state.detail = null;
+            loadEventDetail(state.eventId).then(() => {
+                if (current() && state.view === 'camera' && state.detail) openCamera(false);
+            });
+        }
         else if (view === 'profile' || view === 'profile-edit' || view === 'account-privacy' || view === 'change-password') loadProfile();
         else if (view === 'winners') loadWinners();
         else if (view === 'event-form') renderEventForm();
@@ -1349,6 +1418,11 @@
         if (video) video.srcObject = null;
     }
 
+    function goBack() {
+        if (window.history.state?.flashback?.depth > 0) window.history.back();
+        else navigate('home', null, 'replace');
+    }
+
     async function handleAction(action, element) {
         if (action === 'toggle-auth') { renderAuth(root.querySelector('[data-form="login"]') ? 'register' : 'login'); return; }
         if (action === 'logout') {
@@ -1364,8 +1438,7 @@
         if (action === 'retry-profile') { loadProfile(); return; }
         if (action === 'retry-camera') { await loadCameraLanding(); return; }
         if (action === 'retry-winners') { await loadWinners(); return; }
-        if (action === 'back-to-event') { navigate('event', state.eventId); return; }
-        if (action === 'back-to-camera') { stopCamera(); renderCameraLanding(); return; }
+        if (action === 'back-to-event' || action === 'back-to-camera') { goBack(); return; }
         if (action === 'open-camera') { await openCamera(); return; }
         if (action === 'resume-camera') { await openCamera(); return; }
         if (action === 'select-camera-event') {
@@ -1441,6 +1514,20 @@
     }
 
     async function initialize() {
+        window.addEventListener('popstate', event => {
+            if (!state.user) return;
+            const route = event.state?.flashback;
+            if (route?.view === 'invite' && route.eventId) {
+                navigate('event', route.eventId, 'none');
+                openInviteModal('none');
+                return;
+            }
+            if (route?.view) navigate(route.view, route.eventId, 'none');
+            else {
+                const eventId = Number(new URLSearchParams(window.location.search).get('event'));
+                navigate(eventId > 0 ? 'event' : 'home', eventId > 0 ? eventId : null, 'none');
+            }
+        });
         modal.addEventListener('click', event => {
             if (event.target.closest('[data-close-modal]')) modal.close();
             const action = event.target.closest('[data-action]');
@@ -1456,13 +1543,21 @@
 
         root.addEventListener('click', event => {
             const nav = event.target.closest('[data-nav]');
-            if (nav) { navigate(nav.dataset.nav); return; }
+            if (nav) {
+                if (nav.getAttribute('aria-label') === 'Volver' || nav.classList?.contains('back-link')) {
+                    goBack();
+                } else navigate(nav.dataset.nav);
+                return;
+            }
             const filter = event.target.closest('[data-event-filter]');
             if (filter) { state.eventFilter = filter.dataset.eventFilter; loadEventsPage(); return; }
             const action = event.target.closest('[data-action]');
             if (action) { handleAction(action.dataset.action, action); return; }
             const eventCardElement = event.target.closest('[data-event-id]');
-            if (eventCardElement) { event.preventDefault(); navigate('event', eventCardElement.dataset.eventId); return; }
+            if (eventCardElement && !event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+                event.preventDefault();
+                navigate('event', eventCardElement.dataset.eventId);
+            }
         });
         root.addEventListener('keydown', event => {
             const card = event.target.closest('.event-card[data-event-id]');
