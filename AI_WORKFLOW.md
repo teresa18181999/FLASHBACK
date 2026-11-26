@@ -295,3 +295,15 @@
 ### Verificación
 - ` .\mvnw.cmd -B test` con JDK 24: 66 pruebas aprobadas, ninguna fallida y una prueba de integración MySQL omitida sin configuración externa. La prueba MySQL se ejecutó por separado contra MySQL 8.4 y pasó; también se comprobó el charset HTML en Tomcat.
 - Las suites JavaScript aprobaron 40 pruebas y la compilación del IDE fue correcta. No se repitió la revisión visual en navegador; no se inició la fase 8.
+
+## Fase 8 — documentación y revisión de entrega
+
+### Prompt y decisiones
+- La arquitecta aprobó la fase 7 y pidió un README profesional, revisión de los seis objetivos y entregables de la rúbrica, comprobación de esta bitácora, pruebas Maven y commit, sin cambios de código. Se le comunicaron las lagunas antes de corregirlas.
+- La arquitecta aclaró que ella diseñó e implementó Docker y pidió redactar su documentación a partir de `Dockerfile`, `docker-compose.yml` y `.env.example`, sin modificarlos; se eliminó el `README-DOCKER.md` vacío a petición suya.
+- El README describe arquitectura y modelo de datos, API, uso, despliegue, pruebas y funcionalidades futuras. La red Docker no está marcada como `internal`, y se advierte que `down -v` elimina también las fotos.
+- Se revisaron los prompts, decisiones y correcciones de la arquitecta: `COPY db`, fallos en navegador, contraseña de prueba y alcance recortado ya constan en las entradas anteriores.
+
+### Verificación
+- ` .\mvnw.cmd -B test` con JDK 24 y destino Java 21: 66 pruebas aprobadas, ninguna fallida y una integración MySQL omitida sin configuración externa. Persisten avisos de Java y Mockito.
+- La auditoría es estática: quedan pendientes la verificación visual y del despliegue, la publicación de un remoto y la entrega del ZIP. Los wireframes locales no están versionados.
