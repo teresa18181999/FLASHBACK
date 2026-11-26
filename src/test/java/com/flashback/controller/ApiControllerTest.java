@@ -75,6 +75,47 @@ class ApiControllerTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-06-01T12:00:00Z"), ZoneOffset.UTC);
 
     @Test
+    void reportServiceBoundaryDoesNotExposeModelTypes() throws Exception {
+        assertEquals(String.class, AdminService.class.getMethod("reports", long.class, String.class)
+                .getParameterTypes()[1]);
+        assertEquals(String.class, AdminService.class.getMethod("updateReport", long.class, long.class, String.class)
+                .getParameterTypes()[2]);
+    }
+
+    @Test
+    void reportStatusInputKeepsHttpValidationAndDtoOutput() throws Exception {
+        Fixture fixture = new Fixture();
+        when(fixture.users.findById(1L)).thenReturn(Optional.of(fixture.user(1, UserRole.ADMIN, false)));
+        Report report = new Report(10, 501, 3, "motivo", ReportStatus.PENDIENTE, NOW);
+        when(fixture.reports.findById(10L)).thenReturn(Optional.of(report));
+        when(fixture.reports.update(any(Report.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        HttpServletRequest request = fixture.request("PATCH", "/admin/reports/10", "{\"status\":\"RESUELTO\"}");
+        when(request.getAttribute(AuthenticationFilter.CURRENT_USER_ATTRIBUTE)).thenReturn(fixture.userDto(1, "ADMIN"));
+        HttpServletResponse response = fixture.response();
+        fixture.servlet.service(request, response);
+        verify(response).setStatus(200);
+        assertEquals("RESUELTO", ApiJson.mapper().readTree(fixture.responseBody()).get("status").asText());
+
+        for (String value : List.of("DESCONOCIDO", "PENDIENTE")) {
+            request = fixture.request("PATCH", "/admin/reports/10", "{\"status\":\"" + value + "\"}");
+            when(request.getAttribute(AuthenticationFilter.CURRENT_USER_ATTRIBUTE)).thenReturn(fixture.userDto(1, "ADMIN"));
+            response = fixture.response();
+            fixture.servlet.service(request, response);
+            verify(response).setStatus(400);
+            assertError(fixture.responseBody(), value.equals("PENDIENTE") ? "INVALID_REPORT_STATUS" : "INVALID_INPUT");
+        }
+
+        request = fixture.request("GET", "/admin/reports", null);
+        when(request.getParameter("state")).thenReturn("DESCONOCIDO");
+        when(request.getAttribute(AuthenticationFilter.CURRENT_USER_ATTRIBUTE)).thenReturn(fixture.userDto(1, "ADMIN"));
+        response = fixture.response();
+        fixture.servlet.service(request, response);
+        verify(response).setStatus(400);
+        assertError(fixture.responseBody(), "INVALID_INPUT");
+    }
+
+    @Test
     void adminEventsAndStatsIncludeActiveCountsAndNames() throws Exception {
         Fixture fixture = new Fixture();
         when(fixture.users.findById(1L)).thenReturn(Optional.of(fixture.user(1, UserRole.ADMIN, false)));

@@ -9,7 +9,6 @@ import com.flashback.dto.PhotoContentDto;
 import com.flashback.dto.UpdateEventRequest;
 import com.flashback.dto.UserDto;
 import com.flashback.filter.AuthenticationFilter;
-import com.flashback.model.ReportStatus;
 import com.flashback.service.ServiceException;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
@@ -397,8 +396,7 @@ public final class ApiServlet extends HttpServlet {
         }
         if ("GET".equals(method) && "/admin/reports".equals(path)) {
             String state = request.getParameter("state");
-            ReportStatus status = state == null || state.isBlank() ? null : enumValue(ReportStatus.class, state);
-            ApiJson.write(response, 200, services.adminService().reports(adminId, status));
+            ApiJson.write(response, 200, services.adminService().reports(adminId, state));
             return true;
         }
         String[] parts = segments(path);
@@ -426,7 +424,7 @@ public final class ApiServlet extends HttpServlet {
         if (parts.length == 3 && "admin".equals(parts[0]) && "reports".equals(parts[1])) {
             long reportId = pathId(parts[2]);
             if ("PATCH".equals(method)) {
-                ReportStatus status = enumValue(ReportStatus.class, text(readBody(request), "status"));
+                String status = text(readBody(request), "status");
                 ApiJson.write(response, 200, services.adminService().updateReport(adminId, reportId, status));
                 return true;
             }
@@ -651,14 +649,6 @@ public final class ApiServlet extends HttpServlet {
             return Integer.parseInt(value);
         } catch (NumberFormatException error) {
             throw invalidInput("El parámetro " + name + " debe ser un entero.");
-        }
-    }
-
-    private static <E extends Enum<E>> E enumValue(Class<E> type, String value) {
-        try {
-            return Enum.valueOf(type, value);
-        } catch (IllegalArgumentException error) {
-            throw invalidInput("El valor del estado no es válido.");
         }
     }
 

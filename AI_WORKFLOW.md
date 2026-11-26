@@ -318,3 +318,12 @@
 ### Verificación
 - ` .\mvnw.cmd -B test` con JDK 24: 70 pruebas aprobadas, ninguna fallida y una integración MySQL omitida sin configuración externa. Las 45 pruebas JavaScript pasaron y la compilación del IDE fue correcta.
 - No se comprobó la mejora visualmente en un navegador ni se ejecutó la migración en una base existente.
+
+## Revisión final de arquitectura y despliegue
+
+- La arquitecta solicitó revisar la frontera de DTO, documentar la configuración de pruebas y sus cambios de redes Docker, incorporar copias de los wireframes y aclarar la prueba omitida.
+- Los DAO devuelven modelos internos a los servicios, que los convierten en DTO para el controlador y la vista; las entidades no se exponen. La conversión de `ReportStatus` se trasladó del controlador al servicio, sin refactorizar los DAO; las respuestas también pueden contener valores simples y errores.
+- La arquitecta diseñó y modificó Docker; a partir del contenido completo que facilitó se restauró, con su autorización, el `docker-compose.yml` que estaba truncado. La base está solo en `backend`, marcada interna y sin puerto publicado; app y Adminer también utilizan `frontend`.
+- La arquitecta comprobó personalmente que `docker compose down` seguido de `docker compose up -d` conserva los datos y que `init.sql` carga los datos al crear el volumen. Estas comprobaciones son suyas, no una ejecución adicional de Junie.
+- Los wireframes originales están versionados; se añadieron copias de PC a `docs/wireframes` y enlaces en el README. La integración MySQL UTF-8 se omite si `MYSQL_UTF8_TEST` no es `true`.
+- ` .\mvnw.cmd -B test`: 72 pruebas aprobadas, ninguna fallida y una omitida; `docker compose config --quiet` validó la configuración. No se repitió el despliegue ni la comprobación de persistencia.

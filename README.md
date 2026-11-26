@@ -18,7 +18,12 @@ Regístrate o inicia sesión, crea un evento y comparte su código de invitació
 
 ### Referencias visuales
 
-Los diseños de referencia se encuentran en `WIREFRAMES Y PAUTAS`, con variantes para PC, iPad y móvil. Esta carpeta está disponible localmente y no está versionada en el repositorio actual.
+Los diseños de referencia están versionados en `WIREFRAMES Y PAUTAS`, con variantes para PC, iPad y móvil. Copias de los diseños de PC:
+
+- [Login y bienvenida](docs/wireframes/A%20%C2%B7%20Acceso%20y%20bienvenida.png)
+- [Inicio y eventos](docs/wireframes/B%20%C2%B7%20Inicio%20y%20eventos.png)
+- [Cámara y evento revelado](docs/wireframes/C%20%C2%B7%20C%C3%A1mara%20y%20revelado.png)
+- [Panel de administración](docs/wireframes/E%20%C2%B7%20Administraci%C3%B3n.png)
 
 ## Modelo de datos
 
@@ -46,7 +51,7 @@ Navegador → Controlador (Servlet/API) → Servicio → DAO JDBC → MySQL
                             ↕ DTOs          ↕ modelos
 ```
 
-El controlador gestiona HTTP, sesión y respuestas JSON; los servicios aplican reglas y transacciones; los DAO acceden a MySQL mediante JDBC y HikariCP. Los DTO transportan datos de la API; servicios y DAO también utilizan modelos internos. Las fotos se almacenan fuera del directorio web mediante `storage`.
+El controlador gestiona HTTP, sesión y respuestas JSON; los servicios aplican reglas y transacciones; los DAO acceden a MySQL mediante JDBC y HikariCP. El DAO devuelve modelos internos al servicio, que los convierte en DTO para el controlador y la vista; las entidades no se exponen en la API. Las respuestas también pueden contener valores simples y mensajes de error. Las fotos se almacenan fuera del directorio web mediante `storage`.
 
 ## Estructura
 
@@ -91,20 +96,18 @@ En las rutas abreviadas de eventos, `/participants`, `/challenges`, `/photos` y 
 
 ```mermaid
 flowchart LR
-    U[Navegador] -->|8080| APP
-    U -->|8081| ADM
-    subgraph backend[Red backend]
-        APP[app: Tomcat 10 + Java 21]
-        DB[(db: MySQL 8.4)]
-        ADM[adminer]
-        APP -->|db:3306| DB
-        ADM -->|db:3306| DB
-    end
+    U[Navegador] -->|8080| APP[app: Tomcat 10 + Java 21]
+    U -->|8081| ADM[adminer]
+    APP --- FRONT[Red frontend]
+    ADM --- FRONT
+    APP --- BACK[Red backend interna]
+    ADM --- BACK
+    BACK --- DB[(db: MySQL 8.4)]
     DB --- V1[(db_data)]
     APP --- V2[(uploads_data)]
 ```
 
-El `Dockerfile` multietapa compila el WAR y ejecuta las pruebas con Maven y Java 21; después lo despliega como `ROOT.war` en Tomcat 10. MySQL inicializa `db/init.sql` al crear el volumen y utiliza un `healthcheck`; aplicación y Adminer esperan mediante `depends_on` con `service_healthy`. La red `backend` conecta los servicios, pero no está marcada como `internal` y MySQL publica un puerto en el host. Los volúmenes `db_data` y `uploads_data` conservan respectivamente la base y las fotos.
+El `Dockerfile` multietapa compila el WAR y ejecuta las pruebas con Maven y Java 21; después lo despliega como `ROOT.war` en Tomcat 10. MySQL inicializa `db/init.sql` al crear el volumen y utiliza un `healthcheck`; aplicación y Adminer esperan mediante `depends_on` con `service_healthy`. La base solo pertenece a `backend`, red interna sin puerto publicado; no es accesible directamente desde fuera de Docker. La aplicación y Adminer están en `backend` y `frontend`. Los volúmenes `db_data` y `uploads_data` conservan respectivamente la base y las fotos.
 
 ### Puesta en marcha
 
@@ -139,7 +142,6 @@ El `Dockerfile` multietapa compila el WAR y ejecuta las pruebas con Maven y Java
 |---|---|
 | Flashback | http://localhost:8080 |
 | Adminer | http://localhost:8081; servidor `db` |
-| MySQL | `localhost:3307` |
 
 Las cuentas de prueba `teresa@gmail.com` (usuaria) y `admin@flashback.app` (administración) usan la contraseña **`Flashback2026`**. Los códigos de ejemplo son `LISBOA1` (en curso) y `LUCIA24` (revelado). Son datos destinados únicamente al desarrollo local.
 
@@ -157,7 +159,7 @@ Con JDK 21 o compatible y conexión a Internet para descargar Maven y dependenci
 .\mvnw.cmd -B test
 ```
 
-En Unix: `./mvnw -B test`. El Maven Wrapper fija Maven 3.9.9; no sustituye al JDK. La prueba de integración MySQL requiere configuración externa y se omite si no está disponible. Con Node.js, las pruebas JavaScript se ejecutan con `node --test src/test/js/navigation.test.cjs src/test/js/join-guard.test.cjs src/test/js/participant-activity.test.cjs`.
+En Unix: `./mvnw -B test`. El Maven Wrapper fija Maven 3.9.9; no sustituye al JDK. La configuración de producción se obtiene de variables de entorno; las URL y credenciales locales de las pruebas DAO y de integración del controlador corresponden a H2 en memoria, no a credenciales de producción. La prueba `MySqlUtf8IntegrationTest.pooledConnectionPersistsAndReadsUnicode` utiliza MySQL real y se omite salvo que `MYSQL_UTF8_TEST=true`, además de requerir la configuración externa de la base. Con Node.js, las pruebas JavaScript se ejecutan con `node --test src/test/js/navigation.test.cjs src/test/js/join-guard.test.cjs src/test/js/participant-activity.test.cjs`.
 
 ## Líneas futuras
 

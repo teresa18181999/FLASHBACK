@@ -116,7 +116,8 @@ public final class AdminService {
         deleteFiles(paths);
     }
 
-    public List<AdminReportDto> reports(long adminId, ReportStatus status) {
+    public List<AdminReportDto> reports(long adminId, String state) {
+        ReportStatus status = state == null || state.isBlank() ? null : reportStatus(state);
         return transactionManager.execute(daos -> {
             ServiceSupport.requireAdmin(daos, adminId);
             List<Report> reports = status == null ? daos.reports().findAll() : daos.reports().findByStatus(status);
@@ -133,7 +134,8 @@ public final class AdminService {
         });
     }
 
-    public ReportDto updateReport(long adminId, long reportId, ReportStatus status) {
+    public ReportDto updateReport(long adminId, long reportId, String state) {
+        ReportStatus status = reportStatus(state);
         if (status != ReportStatus.IGNORADO && status != ReportStatus.RESUELTO) {
             throw new ServiceException(400, "INVALID_REPORT_STATUS", "El estado debe ser IGNORADO o RESUELTO.");
         }
@@ -198,6 +200,14 @@ public final class AdminService {
             return photo.storagePath();
         });
         deleteFile(path);
+    }
+
+    private static ReportStatus reportStatus(String state) {
+        try {
+            return ReportStatus.valueOf(state);
+        } catch (IllegalArgumentException | NullPointerException error) {
+            throw new ServiceException(400, "INVALID_INPUT", "El valor del estado no es válido.");
+        }
     }
 
     private void deleteFiles(List<String> paths) {
