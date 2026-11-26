@@ -47,6 +47,41 @@ class WinningPhotosTest {
     private Vote vote(long voter, long photoId) { return new Vote(100, voter, photoId, NOW); }
 
     @Test
+    void winnersAreOrderedByRevealThenPhotoDateAndId() {
+        setup(NOW.minusHours(2));
+        when(participants.findAll()).thenReturn(List.of(new Participant(100, 2, ParticipantStatus.ACTIVO, 1, NOW),
+                new Participant(101, 2, ParticipantStatus.ACTIVO, 1, NOW)));
+        when(events.findById(101L)).thenReturn(Optional.of(new Event(101, 1, 1, "Recent", NOW.minusDays(1), NOW.minusHours(1), 10, "SECRET")));
+        when(photos.findByEventId(100)).thenReturn(List.of(photo(1, 2, false)));
+        when(votes.findByEventId(100)).thenReturn(List.of(vote(1, 1)));
+        when(photos.findByEventId(101)).thenReturn(List.of(
+                new Photo(2, 101, 2, null, 1, "a", NOW.minusHours(2), false),
+                new Photo(4, 101, 2, null, 1, "b", NOW.minusHours(3), false),
+                new Photo(3, 101, 2, null, 1, "c", NOW.minusHours(3), false)));
+        when(votes.findByEventId(101)).thenReturn(List.of(new Vote(101, 1, 2, NOW),
+                new Vote(101, 2, 4, NOW), new Vote(101, 3, 3, NOW)));
+
+        assertEquals(List.of(3L, 4L, 2L, 1L), service.winningPhotos(2).stream().map(p -> p.photoId()).toList());
+    }
+
+    @Test
+    void resultsAreOrderedByVotesThenPhotoDateAndId() {
+        setup(NOW);
+        when(participants.findById(new ParticipantId(100, 2)))
+                .thenReturn(Optional.of(new Participant(100, 2, ParticipantStatus.ACTIVO, 1, NOW)));
+        when(photos.findByEventId(100)).thenReturn(List.of(
+                new Photo(1, 100, 2, null, 1, "a", NOW.minusHours(4), false),
+                new Photo(2, 100, 2, null, 1, "b", NOW.minusHours(1), false),
+                new Photo(4, 100, 2, null, 1, "c", NOW.minusHours(2), false),
+                new Photo(3, 100, 2, null, 1, "d", NOW.minusHours(2), false)));
+        when(votes.findByEventId(100)).thenReturn(List.of(vote(1, 2), vote(2, 4), vote(3, 3)));
+
+        var result = new VoteService(transactions, CLOCK).results(2, 100);
+        assertEquals(List.of(3L, 4L, 2L, 1L), result.photos().stream().map(p -> p.photo().id()).toList());
+        assertEquals(List.of(3L, 4L, 2L), result.winningPhotoIds());
+    }
+
+    @Test
     void winnerIncludesSafePhotoAndEventDetails() {
         setup(NOW.minusHours(1));
         when(photos.findByEventId(100)).thenReturn(List.of(photo(10, 2, false), photo(11, 3, false)));

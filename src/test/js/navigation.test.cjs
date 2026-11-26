@@ -93,6 +93,44 @@ test('portadas solo en eventos revelados y galería escapa datos del DTO', async
     assert.match(b.view.innerHTML, /data-event-id="42"/);
 });
 
+test('portada determinista y etiqueta empate para cada ganadora del mismo evento', async () => {
+    const response = payload => ({ ok: true, status: 200, json: async () => payload });
+    const winners = [
+        { photoId: 9, eventId: 42, takenAt: '2025-01-02T12:00:00', votes: 2 },
+        { photoId: 8, eventId: 42, takenAt: '2025-01-01T12:00:00', votes: 2 },
+        { photoId: 7, eventId: 42, takenAt: '2025-01-01T12:00:00', votes: 2 },
+        { photoId: 6, eventId: 43, takenAt: '2025-01-01T12:00:00', votes: 1 }
+    ];
+    const b = browser(undefined, true, false, url => {
+        if (url.endsWith('/me/winning-photos')) return response(winners);
+        if (url.includes('/events?state=')) return response([{ id: 42, name: 'Evento', revealed: true }]);
+        return null;
+    });
+    await b.app.initialize();
+    await settle();
+    assert.match(b.view.innerHTML, /photos\/7\/content/);
+    winners.reverse();
+    b.app.navigate('events');
+    await settle();
+    assert.match(b.view.innerHTML, /photos\/7\/content/);
+    b.app.navigate('winners');
+    await settle();
+    assert.equal((b.view.innerHTML.match(/EMPATE/g) || []).length, 3);
+});
+
+test('ilustraciones de tipos son reutilizables, distintas y seguras', () => {
+    const b = browser();
+    const source = fs.readFileSync(path.join(__dirname, '../../main/webapp/assets/js/app.js'), 'utf8')
+        .replace('    initialize();', '    window.art = bannerArt;');
+    const document = { getElementById: () => ({}) };
+    vm.runInNewContext(source, { window: b.window, document, URL, URLSearchParams, console });
+    const types = ['Viaje', 'Fiesta', 'Boda', 'Cumple', 'Festival', 'Otro'];
+    const art = types.map(type => b.window.art(type));
+    assert.equal(new Set(art).size, types.length);
+    art.forEach(markup => assert.match(markup, /<svg[^>]*aria-hidden="true"/));
+    assert.equal(b.window.art('<script>'), b.window.art('Otro'));
+});
+
 test('respuesta incompatible muestra error y permite reintentar', async () => {
     let attempts = 0;
     const b = browser(undefined, true, false, url => {

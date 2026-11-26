@@ -423,8 +423,32 @@
         if (type.includes('viaje')) return 'travel';
         if (type.includes('cumple')) return 'birthday';
         if (type.includes('boda')) return 'wedding';
-        if (type.includes('fiesta') || type.includes('festival')) return 'party';
+        if (type.includes('festival')) return 'festival';
+        if (type.includes('fiesta')) return 'party';
         return 'default-cover';
+    }
+
+    function bannerArt(typeName) {
+        const type = String(typeName || '').toLowerCase();
+        let art;
+        if (type.includes('viaje')) art = '<circle cx="145" cy="30" r="17"/><path d="M0 105 53 48l30 32 22-24 55 49Z"/><path d="M32 105 75 66l37 39"/>';
+        else if (type.includes('festival')) art = '<path d="M32 105V32h96v73M23 32h114L80 8Z"/><path d="M54 105V65h52v40M80 65v40M12 52l12-10m112 0 12 10"/>';
+        else if (type.includes('fiesta')) art = '<path d="M18 22 80 50l62-28M32 28l4 15 10-9m28 13 6 14 7-14m27-13 10 9 4-15"/><circle cx="48" cy="80" r="12"/><circle cx="110" cy="76" r="16"/>';
+        else if (type.includes('boda')) art = '<circle cx="67" cy="64" r="25"/><circle cx="94" cy="64" r="25"/><path d="M80 16c-12-15-26 2 0 18 26-16 12-33 0-18Z"/>';
+        else if (type.includes('cumple')) art = '<path d="M35 100h90V65H35ZM45 65V51h70v14M57 51V36m23 15V31m23 20V36M52 32l5-8 5 8m13-5 5-8 5 8m13 5 5-8 5 8"/>';
+        else art = '<rect x="32" y="32" width="96" height="65" rx="8"/><circle cx="80" cy="64" r="20"/><path d="M48 32l8-12h30l8 12M110 44h5"/>';
+        return `<svg class="banner-art" viewBox="0 0 160 110" aria-hidden="true" focusable="false">${art}</svg>`;
+    }
+
+    function coverPhoto(eventId) {
+        return (state.winningPhotos || []).filter(photo => photo.eventId === Number(eventId)).reduce((best, photo) => {
+            if (!best) return photo;
+            const time = apiDate(photo.takenAt)?.getTime() ?? Infinity;
+            const bestTime = apiDate(best.takenAt)?.getTime() ?? Infinity;
+            const fraction = (String(photo.takenAt || '').match(/\.(\d+)/)?.[1] || '').padEnd(9, '0');
+            const bestFraction = (String(best.takenAt || '').match(/\.(\d+)/)?.[1] || '').padEnd(9, '0');
+            return time < bestTime || (time === bestTime && (fraction < bestFraction || (fraction === bestFraction && photo.photoId < best.photoId))) ? photo : best;
+        }, null);
     }
 
     function eventIsRevealed(event) {
@@ -452,9 +476,9 @@
         const date = apiDate(event.startsAt);
         const stamp = date ? new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit', year: '2-digit' }).format(date) : '';
         const countdownTarget = inProgress ? event.revealsAt : event.startsAt;
-        const cover = revealed && state.winningPhotos?.find(photo => photo.eventId === Number(event.id));
+        const cover = revealed && coverPhoto(event.id);
         return `<a class="event-card ${revealed ? 'event-card-revealed' : inProgress ? 'event-card-active' : 'event-card-upcoming'}" href="${escapeHtml(`${APP_BASE}?event=${Number(event.id)}`)}" data-event-id="${Number(event.id)}" aria-label="Abrir evento ${escapeHtml(event.name)}">
-            ${revealed ? `<span class="event-mini-polaroid"><span class="event-mini-photo ${eventTypeClass(event)}">${cover ? `<img class="event-cover-image" src="${API}/photos/${cover.photoId}/content" alt="" loading="lazy">` : ''}<span class="date-stamp">${escapeHtml(stamp)}</span></span></span>` : `<span class="event-card-cover ${eventTypeClass(event)}"><span class="event-type-chip">${inProgress ? 'EN CURSO' : 'PRÓXIMAMENTE'}</span><span class="cover-people" aria-hidden="true"><i></i><i></i><i></i></span></span>`}
+            ${revealed ? `<span class="event-mini-polaroid"><span class="event-mini-photo ${eventTypeClass(event)}">${cover ? `<img class="event-cover-image" src="${API}/photos/${cover.photoId}/content" alt="" loading="lazy">` : bannerArt(eventTypeName(event))}<span class="date-stamp">${escapeHtml(stamp)}</span></span></span>` : `<span class="event-card-cover ${eventTypeClass(event)}"><span class="event-type-chip">${inProgress ? 'EN CURSO' : 'PRÓXIMAMENTE'}</span>${bannerArt(eventTypeName(event))}</span>`}
             <span class="event-card-body"><span class="event-card-heading"><span><span class="event-type-label">${escapeHtml(eventTypeName(event))}${Number(event.hostId) === Number(state.user?.id) ? ' · ANFITRIÓN' : ''}</span><strong>${escapeHtml(event.name)}</strong></span>${revealed ? '<span class="revealed-label">REVELADO</span>' : iconSvg('chevron')}</span>
                 <span class="event-meta"><span>${escapeHtml(dateTimeLabel(event.startsAt, { year: undefined, hour: undefined, minute: undefined }))}</span><span>${Number(event.maxPhotos)} fotos por persona${participantCount ? ` · ${participantCount} participantes` : ''}</span></span>
                 ${revealed ? '' : `<span class="event-countdown"><span>${iconSvg('clock')} ${inProgress ? 'Se revela en' : 'Empieza en'}</span><strong>${escapeHtml(durationUntil(countdownTarget))}</strong></span>`}
@@ -734,7 +758,8 @@
         const management = host ? `<div class="inline-actions">${!revealed ? '<button class="button button-secondary" data-action="edit-event">Editar evento</button><button class="button button-secondary" data-action="add-challenge">＋ Añadir reto</button>' : ''}<button class="button button-quiet" data-action="invite">Invitar personas</button><button class="button button-danger" data-action="delete-event">Eliminar evento</button></div>` : '';
         const shotsOrPhotos = revealed ? renderRevealedPhotos(detail) : renderShotPreview(detail);
         setView(`<button class="back-link" data-nav="events">← Volver a mis eventos</button>
-            <section class="event-detail-banner">
+            <section class="event-detail-banner ${eventTypeClass(event)}">
+                ${bannerArt(eventTypeName(event))}
                 <div class="event-detail-top"><div><span class="event-type-chip">${escapeHtml(eventTypeName(event))}</span><h1>${escapeHtml(event.name)}</h1><p>Empieza ${escapeHtml(dateTimeLabel(event.startsAt))} · ${Number(event.maxPhotos)} disparos por persona</p></div>${statusChip(event)}</div>
                 <div class="countdown"><span class="countdown-label">${revealed ? 'ESTE CARRETE YA SE REVELÓ' : eventHasStarted(event) ? 'TIEMPO PARA EL REVELADO' : 'TIEMPO PARA QUE EMPIECE'}</span><div id="countdown-value" class="countdown-value">${escapeHtml(durationUntil(revealed ? event.revealsAt : eventHasStarted(event) ? event.revealsAt : event.startsAt))}</div></div>
                 <div class="inline-actions" style="margin-top:22px">${actionMarkup}${management}</div>
@@ -780,7 +805,7 @@
             const photoDate = apiDate(photo.takenAt);
             const stamp = photoDate ? new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit' }).format(photoDate) : '';
             return `<article class="polaroid"><span class="polaroid-date-stamp">${escapeHtml(stamp)}</span><img class="polaroid-image" src="${imgUrl}" alt="Foto revelada número ${String(photo.shotNumber).padStart(2, '0')}" loading="lazy" data-photo-image>
-                <div class="polaroid-caption"><span>DISPARO ${String(photo.shotNumber).padStart(2, '0')}</span><span class="photo-vote-count">${Number(result.votes)} ${iconSvg('winners')}</span></div><div class="polaroid-date">${escapeHtml(dateTimeLabel(photo.takenAt))}${winners.has(photo.id) ? ' · GANADORA' : ''}</div>
+                <div class="polaroid-caption"><span>DISPARO ${String(photo.shotNumber).padStart(2, '0')}</span><span class="photo-vote-count">${Number(result.votes)} ${iconSvg('winners')}</span></div><div class="polaroid-date">${escapeHtml(dateTimeLabel(photo.takenAt))}${winners.has(photo.id) ? ` · GANADORA${winners.size > 1 ? ' · EMPATE' : ''}` : ''}</div>
                 <div class="polaroid-actions"><button class="button ${winners.has(photo.id) ? 'button-secondary' : ''} button-small" data-action="vote" data-photo-id="${Number(photo.id)}">${winners.has(photo.id) ? 'Ganadora' : 'Votar'}</button><button class="button button-secondary button-small" data-action="report-photo" data-photo-id="${Number(photo.id)}">Reportar</button>${own || Number(detail.event.hostId) === Number(state.user.id) ? `<button class="button button-quiet button-small" data-action="delete-photo" data-photo-id="${Number(photo.id)}" aria-label="Eliminar foto">${iconSvg('close')}</button>` : ''}</div>
             </article>`;
         }).join('');
@@ -1115,7 +1140,9 @@
 
     function renderWinners() {
         const photos = state.winningPhotos || [];
-        setView(`${pageHeading('TUS RECUERDOS FAVORITOS', `${photos.length} fotos ganadoras.`, 'Las fotos más votadas en cada evento.')}${photos.length ? `<div class="photo-grid winner-grid">${photos.map(photo => `<article class="polaroid winner-polaroid"><img class="polaroid-image" src="${API}/photos/${photo.photoId}/content" alt="Foto ganadora de ${escapeHtml(photo.eventName || 'evento')}" loading="lazy"><div class="polaroid-caption"><span>GANADORA · ${Math.max(0, Number(photo.votes) || 0)} votos</span>${iconSvg('winners')}</div><div class="polaroid-date">${escapeHtml(photo.authorName || 'Anónimo')} · ${escapeHtml(dateTimeLabel(photo.takenAt))}</div><a href="${escapeHtml(`${APP_BASE}?event=${photo.eventId}`)}" data-event-id="${photo.eventId}">${escapeHtml(photo.eventName || 'Ver evento')}</a></article>`).join('')}</div>` : `<div class="events-empty"><div class="empty-polaroids" aria-hidden="true"><span>+</span><span>+</span></div><h2>Aún no hay fotos ganadoras</h2><p>Participa en tus eventos y vota después del revelado.</p></div>`}`);
+        const counts = new Map();
+        photos.forEach(photo => counts.set(photo.eventId, (counts.get(photo.eventId) || 0) + 1));
+        setView(`${pageHeading('TUS RECUERDOS FAVORITOS', `${photos.length} fotos ganadoras.`, 'Las fotos más votadas en cada evento.')}${photos.length ? `<div class="photo-grid winner-grid">${photos.map(photo => `<article class="polaroid winner-polaroid"><img class="polaroid-image" src="${API}/photos/${photo.photoId}/content" alt="Foto ganadora de ${escapeHtml(photo.eventName || 'evento')}" loading="lazy"><div class="polaroid-caption"><span>GANADORA${counts.get(photo.eventId) > 1 ? ' · EMPATE' : ''} · ${Math.max(0, Number(photo.votes) || 0)} votos</span>${iconSvg('winners')}</div><div class="polaroid-date">${escapeHtml(photo.authorName || 'Anónimo')} · ${escapeHtml(dateTimeLabel(photo.takenAt))}</div><a href="${escapeHtml(`${APP_BASE}?event=${photo.eventId}`)}" data-event-id="${photo.eventId}">${escapeHtml(photo.eventName || 'Ver evento')}</a></article>`).join('')}</div>` : `<div class="events-empty"><div class="empty-polaroids" aria-hidden="true"><span>+</span><span>+</span></div><h2>Aún no hay fotos ganadoras</h2><p>Participa en tus eventos y vota después del revelado.</p></div>`}`);
     }
 
     function openModal(title, description, body, submitLabel = 'Guardar', formName = '') {

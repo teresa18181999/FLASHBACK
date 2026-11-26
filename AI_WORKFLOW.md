@@ -337,3 +337,13 @@
 ### Verificación
 - ` .\mvnw.cmd -B test`: 82 pruebas aprobadas, sin fallos y una omitida (`MySqlUtf8IntegrationTest`, requiere configuración MySQL externa). Las 48 pruebas JavaScript pasaron.
 - No se verificó visualmente en navegador real.
+
+## Banners por tipo y desempate de ganadoras
+
+### Prompt y decisión
+- La arquitecta solicitó ilustraciones para los banners según el tipo de evento y un desempate por fecha de captura más antigua y, si coincide, por menor identificador. Las fotos empatadas siguen apareciendo y llevan un sello «EMPATE».
+- La portada utiliza el mismo criterio determinista; las ilustraciones son internas a la interfaz, sin recursos externos.
+
+### Verificación
+- ` .\mvnw.cmd -B test`: 84 pruebas aprobadas, ninguna fallida y una omitida (`MySqlUtf8IntegrationTest`, requiere configuración MySQL externa). Las 50 pruebas JavaScript pasaron y la compilación fue correcta.
+- No se verificaron visualmente los banners en un navegador real ni en los tres tamaños solicitados.

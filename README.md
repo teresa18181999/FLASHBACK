@@ -9,7 +9,7 @@ Flashback es una aplicación web para compartir eventos mediante carretes fotogr
 - Registro, inicio de sesión, perfil con foto JPG/PNG de hasta 2 MiB y preferencias de privacidad.
 - Creación y gestión de eventos, invitaciones por código o QR, participantes y retos.
 - Captura con límite de disparos, revelado programado, galería, votación y resultados.
-- Fotos ganadoras de los eventos revelados en los que participas, con empates; la primera ganadora ilustra la portada del evento y el perfil cuenta solo las propias.
+- Fotos ganadoras de los eventos revelados en los que participas: se muestran todos los empates y la portada usa la foto más antigua, o la de menor identificador si coinciden las fechas. El perfil cuenta solo las propias.
 - Reportes de fotos y panel de administración para usuarios, eventos y moderación.
 - Navegación con historial del navegador y acceso a imágenes protegido hasta el revelado.
 

@@ -579,6 +579,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .event-mini-photo.birthday { background: linear-gradient(140deg, #bd8162, #75443b 57%, #302120); }
 .event-mini-photo.wedding { background: linear-gradient(140deg, #d0c1a8, #807362 57%, #3b362e); }
 .event-mini-photo.festival { background: linear-gradient(140deg, #a279ad, #674d73 57%, #302038); }
+.banner-art { width: 75%; height: 75%; fill: none; stroke: #ffe4a8; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; opacity: .8; pointer-events: none; }
+.event-card-cover .banner-art { position: relative; z-index: 1; max-width: 180px; }
+.event-card-cover.party { background: linear-gradient(145deg, #824c57, #39202e 55%, #161616); }
+.event-mini-photo .banner-art { position: absolute; inset: 12.5%; }
+.event-detail-banner { position: relative; overflow: hidden; }
+.event-detail-banner > .banner-art { position: absolute; right: 3%; bottom: 0; width: min(32%, 210px); height: 75%; opacity: .16; }
+.event-detail-banner > :not(.banner-art) { position: relative; }
+.event-detail-banner.travel { background: linear-gradient(120deg, #293a2d, #1a1a1a 72%); }
+.event-detail-banner.birthday, .event-detail-banner.party { background: linear-gradient(120deg, #41272b, #1a1a1a 72%); }
+.event-detail-banner.wedding { background: linear-gradient(120deg, #3b342a, #1a1a1a 72%); }
+.event-detail-banner.festival { background: linear-gradient(120deg, #382540, #1a1a1a 72%); }
 .date-stamp { position: absolute; right: 5px; bottom: 5px; padding: 4px 5px; border: 1px solid #ff8c1a; border-radius: 50%; color: #ff8c1a; font: 700 7px 'Space Mono', monospace; transform: rotate(-8deg); }
 .revealed-label { color: var(--stamp); font: 700 9px 'Space Mono', monospace; }
 .home-empty-state, .events-empty { position: relative; display: grid; justify-items: center; padding: 30px 24px 28px; border: 1px solid var(--border); border-radius: 17px; background: var(--surface); text-align: center; }

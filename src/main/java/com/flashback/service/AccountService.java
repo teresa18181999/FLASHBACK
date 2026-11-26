@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +59,7 @@ public final class AccountService {
             User currentUser = ServiceSupport.requireActiveUser(daos, userId);
             LocalDateTime now = LocalDateTime.now(clock);
             List<WinningPhotoDto> winners = new ArrayList<>();
+            Map<Long, LocalDateTime> reveals = new HashMap<>();
             for (var participant : daos.participants().findAll()) {
                 if (participant.userId() != userId || participant.status() != ParticipantStatus.ACTIVO) {
                     continue;
@@ -66,6 +68,7 @@ public final class AccountService {
                 if (event == null || now.isBefore(event.revealsAt())) {
                     continue;
                 }
+                reveals.put(event.id(), event.revealsAt());
                 List<Photo> visiblePhotos = daos.photos().findByEventId(event.id()).stream()
                         .filter(photo -> !photo.withdrawn()).toList();
                 Map<Long, Integer> counts = new HashMap<>();
@@ -88,6 +91,10 @@ public final class AccountService {
                             authorName, maxVotes, photo.takenAt(), mine));
                 }
             }
+            winners.sort(Comparator.comparing((WinningPhotoDto winner) -> reveals.get(winner.eventId())).reversed()
+                    .thenComparingLong(WinningPhotoDto::eventId)
+                    .thenComparing(WinningPhotoDto::takenAt)
+                    .thenComparingLong(WinningPhotoDto::photoId));
             return List.copyOf(winners);
         });
     }

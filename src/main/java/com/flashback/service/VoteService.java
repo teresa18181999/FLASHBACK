@@ -64,7 +64,9 @@ public final class VoteService {
                     voteCounts.merge(vote.photoId(), 1, Integer::sum));
             List<PhotoResultDto> results = visiblePhotos.stream()
                     .map(photo -> new PhotoResultDto(ServiceSupport.toDto(photo), voteCounts.getOrDefault(photo.id(), 0)))
-                    .sorted(Comparator.comparingLong(result -> result.photo().id())).toList();
+                    .sorted(Comparator.comparingInt(PhotoResultDto::votes).reversed()
+                            .thenComparing(result -> result.photo().takenAt())
+                            .thenComparingLong(result -> result.photo().id())).toList();
             int maxVotes = results.stream().mapToInt(PhotoResultDto::votes).max().orElse(0);
             List<Long> winners = maxVotes == 0 ? List.of() : results.stream()
                     .filter(result -> result.votes() == maxVotes)
