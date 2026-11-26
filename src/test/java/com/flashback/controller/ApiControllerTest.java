@@ -23,6 +23,7 @@ import com.flashback.model.Report;
 import com.flashback.model.ReportStatus;
 import com.flashback.model.User;
 import com.flashback.model.UserRole;
+import com.flashback.model.Vote;
 import com.flashback.service.AccountService;
 import com.flashback.service.AdminService;
 import com.flashback.service.AuthService;
@@ -58,8 +59,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -602,6 +605,54 @@ class ApiControllerTest {
         verify(response).setContentType("image/png");
         verify(response).setHeader("X-Content-Type-Options", "nosniff");
         verify(output).write(image);
+    }
+
+    @Test
+    void winningPhotosEndpointReturnsSafeJsonForTheAuthenticatedUser() throws Exception {
+        Fixture fixture = new Fixture();
+        when(fixture.users.findById(2L)).thenReturn(Optional.of(fixture.user(2, UserRole.USUARIO, false)));
+        when(fixture.participants.findAll()).thenReturn(List.of(
+                new Participant(100, 2, ParticipantStatus.ACTIVO, 1, NOW)));
+        when(fixture.events.findById(100L)).thenReturn(Optional.of(new Event(100, 1, 1, "Fiesta",
+                NOW.minusDays(1), NOW, 10, "INVITATION_SECRET")));
+        when(fixture.users.findById(3L)).thenReturn(Optional.of(new User(3, "Oculto", "hidden@example.com",
+                "unused", null, UserRole.USUARIO, false, false, true, NOW)));
+        when(fixture.photos.findByEventId(100L)).thenReturn(List.of(
+                new Photo(501, 100, 2, null, 1, "private/secret.jpg", NOW, false),
+                new Photo(502, 100, 3, null, 1, "private/other.jpg", NOW, false)));
+        when(fixture.votes.findByEventId(100L)).thenReturn(List.of(new Vote(100, 1, 501, NOW),
+                new Vote(100, 2, 502, NOW)));
+        HttpServletRequest request = fixture.request("GET", "/me/winning-photos", null);
+        when(request.getAttribute(AuthenticationFilter.CURRENT_USER_ATTRIBUTE)).thenReturn(fixture.userDto(2, "USUARIO"));
+        HttpServletResponse response = fixture.response();
+
+        fixture.servlet.service(request, response);
+
+        verify(response).setStatus(200);
+        JsonNode photo = ApiJson.mapper().readTree(fixture.responseBody()).get(0);
+        Set<String> fields = new HashSet<>();
+        photo.fieldNames().forEachRemaining(fields::add);
+        assertEquals(Set.of("photoId", "eventId", "eventName", "authorId", "authorName", "votes", "takenAt", "mine"), fields);
+        assertEquals(501, photo.get("photoId").asLong());
+        assertEquals(100, photo.get("eventId").asLong());
+        assertEquals(2, photo.get("authorId").asLong());
+        assertEquals("Test", photo.get("authorName").asText());
+        assertEquals(true, photo.get("mine").asBoolean());
+        assertEquals("2026-06-01T12:00:00Z", photo.get("takenAt").asText());
+        assertEquals("Fiesta", photo.get("eventName").asText());
+        assertEquals(1, photo.get("votes").asInt());
+        JsonNode other = ApiJson.mapper().readTree(fixture.responseBody()).get(1);
+        assertEquals(502, other.get("photoId").asLong());
+        assertEquals(3, other.get("authorId").asLong());
+        assertEquals(false, other.get("mine").asBoolean());
+        assertEquals(true, other.has("authorName"));
+        assertEquals(true, other.get("authorName").isNull());
+        Set<String> otherFields = new HashSet<>();
+        other.fieldNames().forEachRemaining(otherFields::add);
+        assertEquals(fields, otherFields);
+        assertFalse(fixture.responseBody().contains("secret"));
+        assertFalse(fixture.responseBody().contains("INVITATION_SECRET"));
+        assertFalse(photo.has("storagePath"));
     }
 
     private static byte[] validPng() throws IOException {

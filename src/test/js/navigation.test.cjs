@@ -50,6 +50,68 @@ function browser(url = 'https://example.test/flashback/', authenticated = true, 
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
 
+test('ganadoras comparten petición pendiente y actualizan perfil sin alterar el historial', async () => {
+    let resolveWinners;
+    const pending = new Promise(resolve => { resolveWinners = resolve; });
+    const response = payload => ({ ok: true, status: 200, json: async () => payload });
+    const b = browser(undefined, true, false, url => {
+        if (url.endsWith('/me/winning-photos')) return pending;
+        if (url.includes('/events?state=')) return response([{ id: 42, name: 'Evento', revealed: true }, { id: 43, name: 'Oculto', revealed: false }]);
+        if (url.endsWith('/me')) return response({ id: 1, name: 'Ana' });
+        return null;
+    });
+    await b.app.initialize();
+    await settle();
+    assert.doesNotMatch(b.view.innerHTML, /photos\/7\/content/);
+    b.app.navigate('profile');
+    await settle();
+    assert.match(b.view.innerHTML, /—/);
+    assert.equal(b.calls.filter(call => call.url.endsWith('/me/winning-photos')).length, 1);
+    resolveWinners(response([{ photoId: 7, eventId: 42, eventName: '<Fiesta>', authorName: '<Ana>', votes: 3, mine: true }, { photoId: 8, eventId: 43, mine: false }]));
+    await settle();
+    assert.match(b.view.innerHTML, /<strong>01<\/strong><span>GANADORAS/);
+    b.window.history.back();
+    await settle();
+    assert.equal(b.app.state.view, 'home');
+});
+
+test('portadas solo en eventos revelados y galería escapa datos del DTO', async () => {
+    const response = payload => ({ ok: true, status: 200, json: async () => payload });
+    const b = browser(undefined, true, false, url => {
+        if (url.endsWith('/me/winning-photos')) return response([{ photoId: 7, eventId: 42, eventName: '<Fiesta>', authorName: '<Ana>', votes: 3, mine: true }, { photoId: 8, eventId: 43, eventName: 'Oculto', mine: false }]);
+        if (url.includes('/events?state=')) return response([{ id: 42, name: 'Evento', revealed: true }, { id: 43, name: 'Oculto', revealed: false }]);
+        return null;
+    });
+    await b.app.initialize();
+    await settle();
+    assert.match(b.view.innerHTML, /photos\/7\/content/);
+    assert.doesNotMatch(b.view.innerHTML, /photos\/8\/content/);
+    b.app.navigate('winners');
+    await settle();
+    assert.match(b.view.innerHTML, /&lt;Fiesta&gt;/);
+    assert.match(b.view.innerHTML, /&lt;Ana&gt;/);
+    assert.match(b.view.innerHTML, /data-event-id="42"/);
+});
+
+test('respuesta incompatible muestra error y permite reintentar', async () => {
+    let attempts = 0;
+    const b = browser(undefined, true, false, url => {
+        if (url.endsWith('/me/winning-photos')) {
+            attempts++;
+            return { ok: true, status: 200, json: async () => attempts === 1 ? [{ id: 7, eventId: 42 }] : [] };
+        }
+        return null;
+    });
+    await b.app.initialize();
+    b.app.navigate('winners');
+    await settle();
+    assert.match(b.view.innerHTML, /respuesta de fotos ganadoras no es válida/);
+    await b.app.handleAction('retry-winners', {});
+    await settle();
+    assert.match(b.view.innerHTML, /Aún no hay fotos ganadoras/);
+    assert.equal(attempts, 2);
+});
+
 test('perfil, barra lateral y usuarios administrativos usan el avatar correspondiente', async () => {
     const response = payload => ({ ok: true, status: 200, json: async () => payload });
     const b = browser(undefined, true, false, url => {

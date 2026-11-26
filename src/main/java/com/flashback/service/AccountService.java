@@ -1,10 +1,11 @@
 package com.flashback.service;
 
 import com.flashback.dto.AccountStatsDto;
-import com.flashback.dto.PhotoDto;
+import com.flashback.dto.WinningPhotoDto;
 import com.flashback.model.Event;
 import com.flashback.model.ParticipantStatus;
 import com.flashback.model.Photo;
+import com.flashback.model.User;
 import com.flashback.model.Vote;
 import com.flashback.storage.PhotoStorage;
 
@@ -52,11 +53,11 @@ public final class AccountService {
         });
     }
 
-    public List<PhotoDto> winningPhotos(long userId) {
+    public List<WinningPhotoDto> winningPhotos(long userId) {
         return transactionManager.execute(daos -> {
-            ServiceSupport.requireActiveUser(daos, userId);
+            User currentUser = ServiceSupport.requireActiveUser(daos, userId);
             LocalDateTime now = LocalDateTime.now(clock);
-            List<PhotoDto> winners = new ArrayList<>();
+            List<WinningPhotoDto> winners = new ArrayList<>();
             for (var participant : daos.participants().findAll()) {
                 if (participant.userId() != userId || participant.status() != ParticipantStatus.ACTIVO) {
                     continue;
@@ -76,9 +77,16 @@ public final class AccountService {
                 if (maxVotes == 0) {
                     continue;
                 }
-                visiblePhotos.stream().filter(photo -> photo.userId() == userId
-                                && counts.getOrDefault(photo.id(), 0) == maxVotes)
-                        .map(ServiceSupport::toDto).forEach(winners::add);
+                for (Photo photo : visiblePhotos) {
+                    if (counts.getOrDefault(photo.id(), 0) != maxVotes) {
+                        continue;
+                    }
+                    boolean mine = photo.userId() == userId;
+                    User author = mine ? currentUser : daos.users().findById(photo.userId()).orElse(null);
+                    String authorName = author != null && (mine || author.showNameOnPhotos()) ? author.name() : null;
+                    winners.add(new WinningPhotoDto(photo.id(), event.id(), event.name(), photo.userId(),
+                            authorName, maxVotes, photo.takenAt(), mine));
+                }
             }
             return List.copyOf(winners);
         });

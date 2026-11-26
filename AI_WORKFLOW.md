@@ -327,3 +327,13 @@
 - La arquitecta comprobó personalmente que `docker compose down` seguido de `docker compose up -d` conserva los datos y que `init.sql` carga los datos al crear el volumen. Estas comprobaciones son suyas, no una ejecución adicional de Junie.
 - Los wireframes originales están versionados; se añadieron copias de PC a `docs/wireframes` y enlaces en el README. La integración MySQL UTF-8 se omite si `MYSQL_UTF8_TEST` no es `true`.
 - ` .\mvnw.cmd -B test`: 72 pruebas aprobadas, ninguna fallida y una omitida; `docker compose config --quiet` validó la configuración. No se repitió el despliegue ni la comprobación de persistencia.
+
+## Ganadoras de eventos y portadas
+
+### Prompt y decisión
+- La arquitecta solicitó mostrar las fotos más votadas de cada evento revelado en el que participa, sean propias o ajenas, y usarlas como portada de los eventos revelados.
+- El servicio devuelve empates con votos, excluye fotos retiradas y respeta participación activa, revelado y privacidad del nombre. La interfaz cuenta solo las propias en el perfil y carga las portadas mediante una petición compartida, sin exponer imágenes de eventos en curso.
+
+### Verificación
+- ` .\mvnw.cmd -B test`: 82 pruebas aprobadas, sin fallos y una omitida (`MySqlUtf8IntegrationTest`, requiere configuración MySQL externa). Las 48 pruebas JavaScript pasaron.
+- No se verificó visualmente en navegador real.

@@ -575,6 +575,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .event-card-revealed { min-height: 130px; grid-template-columns: 155px minmax(0, 1fr); }
 .event-mini-polaroid { width: 112px; height: 120px; justify-self: center; align-self: center; padding: 8px 8px 16px; background: var(--paper); transform: rotate(-3deg); box-shadow: 0 5px 16px #0006; }
 .event-mini-photo { position: relative; width: 100%; height: 100%; display: block; background: linear-gradient(140deg, #9e8461, #3b4739 57%, #202820); }
+.event-cover-image { width: 100%; height: 100%; object-fit: cover; }
 .event-mini-photo.birthday { background: linear-gradient(140deg, #bd8162, #75443b 57%, #302120); }
 .event-mini-photo.wedding { background: linear-gradient(140deg, #d0c1a8, #807362 57%, #3b362e); }
 .event-mini-photo.festival { background: linear-gradient(140deg, #a279ad, #674d73 57%, #302038); }

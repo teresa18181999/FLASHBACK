@@ -9,6 +9,7 @@ Flashback es una aplicación web para compartir eventos mediante carretes fotogr
 - Registro, inicio de sesión, perfil con foto JPG/PNG de hasta 2 MiB y preferencias de privacidad.
 - Creación y gestión de eventos, invitaciones por código o QR, participantes y retos.
 - Captura con límite de disparos, revelado programado, galería, votación y resultados.
+- Fotos ganadoras de los eventos revelados en los que participas, con empates; la primera ganadora ilustra la portada del evento y el perfil cuenta solo las propias.
 - Reportes de fotos y panel de administración para usuarios, eventos y moderación.
 - Navegación con historial del navegador y acceso a imágenes protegido hasta el revelado.
 
@@ -83,6 +84,7 @@ La base es `/api`; salvo autenticación y recursos públicos, las operaciones re
 |---|---|---|
 | POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/logout` | Registro y sesión |
 | GET | `/api/auth/session`, `/api/me`, `/api/me/stats` | Sesión, perfil y estadísticas |
+| GET | `/api/me/winning-photos` | Fotos más votadas de eventos revelados con participación activa, respetando la privacidad del autor |
 | PATCH, DELETE | `/api/me` | Editar o eliminar cuenta |
 | POST, GET | `/api/me/avatar`, `/api/users/{id}/avatar` | Subir foto de perfil y consultar su contenido con sesión |
 | GET | `/api/event-types`, `/api/events` | Tipos y eventos propios; filtro `state` |
