@@ -171,3 +171,23 @@
 ### Prompt y corrección de la arquitecta
 - Solicitó un commit separado para sus archivos `Dockerfile`, `.dockerignore` y `docker-compose.yml`, sin modificar su contenido ni incluir `.env`; la fase 7 permanece pendiente de autorización.
 - Corrigió manualmente el `Dockerfile` añadiendo `COPY db ./db`: dos tests leen `db/init.sql` y fallaban dentro del contenedor cuando ese directorio no se copiaba.
+
+## Corrección visual de fase 6 — revisión de la arquitecta
+
+### Prompt recibido
+- La arquitecta probó el frontend en el navegador y detectó discrepancias con las referencias A–D de móvil, iPad y PC. Solicitó corregir bienvenida tras registro, inicio, cámara, navegación, perfil y pantallas B3–B9/C1–C6, actualizar este registro, ejecutar ` .\mvnw.cmd -B test` y hacer commit sin iniciar la fase 7.
+
+### Decisiones y cambios
+- Se rehízo la navegación del shell: en PC muestra logo de rayo SVG, cinco secciones, botón amarillo para crear y cuenta con cierre de sesión; en iPad conserva el rail estrecho y en móvil usa solo Inicio, Cámara y Perfil. Se eliminó la barra superior con eslogan, unirse y avatar.
+- El registro inicia el recorrido A3–A5 con paginación y «Saltar», continúa a A6 con permisos únicamente de cámara y notificaciones y termina en B2; se guarda el progreso por cuenta en `localStorage` para no repetirlo después de completar. El login normal va a Inicio.
+- Inicio ahora tiene saludo, «Mis eventos.», acciones Crear/Unirme, portadas genéricas con cuenta atrás, y vacío con dos polaroids y «Cómo funciona», sin banner, estadísticas ni emojis. Cámara abre el primer evento activo o muestra el estado vacío; la cuenta atrás, cuota y disparos se presentan con marcos polaroid y números, sin revelar imágenes ni rutas.
+- Crear/editar, unirse, QR, invitación, edición de perfil, privacidad y cambio de contraseña son pantallas separadas; la confirmación de expulsión sigue siendo modal. El perfil agrupa estadísticas, «Mi cámara», «Preferencias» y cerrar sesión. Se conservaron las llamadas REST existentes y las funciones fuera de alcance siguen como «Próximamente».
+- Las ilustraciones y tarjetas usan la paleta aprobada, Poppins/Space Mono, marcos crema y sellos naranjas; no se modificaron los wireframes ni se inició administración.
+
+### Verificación
+- `node --check src/main/webapp/assets/js/app.js`: correcto. IntelliJ no reportó errores en `app.js`; la inspección general señaló advertencias de análisis estático/datos dinámicos, no bloqueantes.
+- ` .\mvnw.cmd -B test` con JDK 24 y destino Java 21: **49 tests aprobados, 0 fallos, 0 errores y 0 omitidos**. Se mantuvieron advertencias del entorno sobre Byte Buddy y acceso nativo, sin afectar la ejecución.
+- No se ejecutó una nueva sesión de navegador ni se verificó la consola visualmente en 390×844, 834×1194 y 1280×832 en este entorno; la corrección se basa en la revisión reportada por la arquitecta, la inspección del frontend y las comprobaciones anteriores.
+
+### Correcciones de la arquitecta
+- La solicitud actual recoge los fallos observados durante su revisión visual: bienvenida ausente, Cámara reutilizando Mis eventos, barra superior y navegación incorrectas, y diferencias en Inicio y Perfil. La fase 7 sigue pendiente de autorización expresa.
