@@ -220,7 +220,12 @@ public final class ApiServlet extends HttpServlet {
             return true;
         }
         if ("POST".equals(method) && "/events/join".equals(path)) {
-            ApiJson.write(response, 200, services.eventService().join(userId, text(readBody(request), "code")));
+            JsonNode body = readBody(request);
+            if (has(body, "expectedUserId") && longValue(body, "expectedUserId") != userId) {
+                throw new ServiceException(409, "SESSION_CHANGED",
+                        "La sesión cambió; actualiza la página antes de unirte al evento.");
+            }
+            ApiJson.write(response, 200, services.eventService().join(userId, text(body, "code")));
             return true;
         }
 

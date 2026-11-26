@@ -230,3 +230,21 @@
 
 ### Correcciones de la arquitecta
 - La arquitecta reportó la falta de confirmación al unirse y los nombres genéricos al probar en navegador; la fase 7 sigue pendiente de autorización expresa.
+
+## Regresión de unión a eventos — revisión de la arquitecta
+
+### Prompt recibido
+- La arquitecta detectó en el navegador que una usuaria distinta a la anfitriona recibía «Ya participas en este evento» al introducir un código válido. Solicitó revisar la identidad de sesión en `POST /api/events/join`, comprobar que actividad/participantes no insertan duplicados, cubrir unión correcta, repetición y unión de anfitriona, ejecutar ` .\mvnw.cmd -B test`, actualizar esta bitácora y hacer commit.
+
+### Diagnóstico y decisiones
+- `AuthenticationFilter` resuelve el usuario a partir de `USER_ID_ATTRIBUTE` de la sesión y `ApiServlet` entrega ese `UserDto.id` a `EventService.join`. El servicio construye la clave `(eventId, userId)`, consulta la participación antes de insertar y la actividad de `EventService.participants` es de solo lectura; el anfitrión ya figura como participante al crear el evento.
+- La prueba de integración inicial reprodujo una discrepancia posible en pestañas del mismo navegador: la interfaz podía mostrar la cuenta A mientras la cookie compartida autenticaba a B, y el endpoint aceptaba la operación como B (`200`). Se añadió `expectedUserId` como comprobación de consistencia, nunca como identidad de autorización: si no coincide con la sesión, la API responde `409 SESSION_CHANGED` antes de llamar al servicio. Los clientes anteriores que no envían ese campo mantienen compatibilidad y las operaciones siguen autorizándose únicamente con la sesión.
+- En `app.js`, ambos caminos de unión (formulario y enlace/código de invitación) pasan por una guarda temporal por usuario y código; evita solicitudes simultáneas repetidas, libera la guarda si la petición falla y no oculta un intento posterior legítimo, que sigue recibiendo el `409 ALREADY_PARTICIPATING` del servidor. Se mantienen los DTO de participante con nombre y la actividad reciente sin cambios.
+
+### Verificación
+- La integración H2 atraviesa filtro, Servlet, servicio y DAO: una usuaria diferente se une con `200` y aparece en participantes; repetir da `409 ALREADY_PARTICIPATING` sin duplicar la fila; la anfitriona recibe `409`; una identidad visual distinta de la sesión obtiene `409 SESSION_CHANGED` y no crea participación. Antes del cambio, la última prueba falló al recibir `200`, confirmando que el guard de sesión cubre la discrepancia.
+- ` .\mvnw.cmd -B test` con JDK 24 y destino Java 21: **56 tests aprobados, 0 fallos, 0 errores y 0 omitidos**. `node --check` pasó para `app.js`, `join-guard.js` y `participant-activity.js`; las 6 pruebas Node (3 de unión y 3 de actividad) pasaron.
+- Mockito muestra el warning local de auto-attach y de JAR del agente Byte Buddy, además de warnings de Java/Guava, sin afectar a los resultados. El fallo fue detectado por la arquitecta durante su prueba en navegador; no se volvió a ejecutar el navegador y no se inició la fase 7.
+
+### Correcciones de la arquitecta
+- La arquitecta informó la regresión al probar en el navegador. La fase 7 sigue pendiente de autorización expresa.

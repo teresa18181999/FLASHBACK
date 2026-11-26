@@ -4,6 +4,7 @@
     const APP_BASE = new URL('.', window.location.href).pathname;
     const API = `${APP_BASE}api`;
     const participantActivityTracker = window.FlashbackParticipantActivity.createTracker(() => window.localStorage);
+    const joinRequestGuard = window.FlashbackJoinGuard.create();
     const root = document.getElementById('app');
     const modal = document.getElementById('modal');
     const modalContent = document.getElementById('modal-content');
@@ -165,6 +166,14 @@
             throw error;
         }
         return payload;
+    }
+
+    async function requestJoin(code) {
+        const result = await joinRequestGuard.run(state.user.id, code, () => request('/events/join', {
+            method: 'POST',
+            body: { code, expectedUserId: state.user.id }
+        }));
+        return result.started ? result.value : null;
     }
 
     function showToast(message, type = '') {
@@ -1125,7 +1134,8 @@
             if (formName === 'join') {
                 if (!form.reportValidity()) return;
                 const code = String(values.code || '').trim().toUpperCase();
-                const joined = await request('/events/join', { method: 'POST', body: { code } });
+                const joined = await requestJoin(code);
+                if (!joined) return;
                 if (modal.open) modal.close();
                 state.inviteCode = '';
                 showToast(`¡Te has unido a ${joined.name || 'este evento'}!`, 'success');
@@ -1258,7 +1268,8 @@
         const invitationCode = params.get('invite');
         if (invitationCode) {
             try {
-                const joined = await request('/events/join', { method: 'POST', body: { code: invitationCode.toUpperCase() } });
+                const joined = await requestJoin(invitationCode.toUpperCase());
+                if (!joined) return;
                 showToast(`¡Te has unido a ${joined.name || 'este evento'}!`, 'success');
                 cleanQuery();
                 navigate('event', joined.id);
